@@ -1,387 +1,309 @@
-# X-Road CA Docker Stack
+# xroad-ca-stack
 
-Production-grade OpenSSL-based Certificate Authority for X-Road with Docker Compose.
+> Production-grade Docker stack for X-Road Test CA with FastAPI REST management, React admin UI, and PostgreSQL audit logs.
 
-## Features
+[![X-Road](https://img.shields.io/badge/X--Road-NIIS-blue)](https://x-road.global/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)](https://docs.docker.com/compose/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-336791?logo=postgresql)](https://www.postgresql.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-- **OpenSSL-based CA** with auth/sign certificate profiles
-- **REST API** for certificate operations
-- **OCSP Responder** for certificate status checking
-- **TSA (Time Stamping Authority)** for RFC 3161 timestamping
-- **ACME Server** for automated certificate issuance
-- **PostgreSQL backend** for certificate tracking and audit logs
-- **Prometheus metrics** and Grafana dashboards
-- **Automated CRL updates** (hourly)
-- **Automated backups** (daily)
-- **Structured JSON logging** for audit trail
+> ⚠️ **Test CA** — This is a development/test certificate authority. Not for production use as a real PKI without proper hardening (HSM, secure audit logs, formal CA accreditation).
 
-## Architecture
+---
+
+## 📋 Overview
+
+`xroad-ca-stack` is a containerized X-Road Test Certificate Authority that evolves the official [NIIS X-Road Ansible test-CA role](https://github.com/nordic-institute/X-Road/tree/develop/ansible/roles/xroad-ca) into a modern Docker-based platform with:
+
+- ✅ **PKI core 100% compatible** with X-Road Ansible templates
+- ✅ **REST API** (FastAPI) for programmatic certificate management
+- ✅ **Admin Web UI** (React + TypeScript) for visual operations
+- ✅ **Persistent audit log** (PostgreSQL) for forensic compliance
+- ✅ **OCSP responder** + **TSA timestamping** + **ACME enrollment**
+- ✅ **Prometheus metrics** + **structured JSON logs** for observability
+- ✅ **Production-grade** middleware: timing-safe auth, request_id propagation, health checks
+
+Designed for X-Road development, staging environments, and PKI experimentation. Validated against X-Road auth and sign certificate profiles.
+
+---
+
+## 🏗️ Architecture
 
 ```
-┌─────────────┐
-│   Nginx     │ :8888, :8899, :8887
-└──────┬──────┘
-       │
-       ├───► CA API (REST)
-       ├───► OCSP Responder
-       ├───► TSA Server
-       └───► ACME Server
-              │
-              ├───► CA Core (OpenSSL)
-              │
-              └───► PostgreSQL
+┌─────────────────────────────────────────────────┐
+│  Frontend (React + Vite + TypeScript)           │
+│  http://localhost:3001                          │
+└──────────────────┬──────────────────────────────┘
+                   │
+┌──────────────────▼──────────────────────────────┐
+│  REST API (FastAPI + Gunicorn)                  │
+│  http://localhost:8888                          │
+│  - /api/v1/sign  /revoke  /certificates         │
+│  - /health  /metrics  /docs                     │
+└──────────────────┬──────────────────────────────┘
+                   │
+        ┌──────────┴──────────┬──────────────────┐
+        │                     │                  │
+   ┌────▼──────┐      ┌───────▼──────┐    ┌──────▼─────┐
+   │  CA Core  │      │  PostgreSQL  │    │  OCSP/TSA  │
+   │ (OpenSSL) │      │   (audit)    │    │   /ACME    │
+   └───────────┘      └──────────────┘    └────────────┘
 ```
 
-## Quick Start
+### Services
 
-### 1. Configure Environment
+| Service | Purpose | Tech |
+|---------|---------|------|
+| `ca` | Core CA signing/revocation | OpenSSL + Python |
+| `ca-api` | REST management API | FastAPI + SQLModel |
+| `frontend` | Admin web UI | React 18 + Vite + Tailwind |
+| `ca-db` | Audit log + cert metadata | PostgreSQL 15 |
+| `ocsp` | OCSP responder | Python |
+| `tsa` | Timestamping authority | Python |
+| `acme` | ACME enrollment endpoint | Python |
+| `nginx` | Reverse proxy + static CA cert | Nginx Alpine |
+| `crl-updater` | Periodic CRL regeneration | Python |
+| `backup` | Automated backup snapshots | Alpine cron |
 
-Edit `.env` file and change default passwords:
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Docker 20.10+ and Docker Compose v2
+- 4 GB RAM available for containers
+- Linux, macOS, or Windows with Docker Desktop
+
+### 1. Clone
 
 ```bash
-DB_PASSWORD=your_secure_password
-API_KEY=your_secure_api_key
-GRAFANA_PASSWORD=your_grafana_password
+git clone https://github.com/<your-username>/xroad-ca-stack.git
+cd xroad-ca-stack
 ```
 
-### 2. Start Stack
+### 2. Configure environment
+
+```bash
+cp .env.example .env
+# Edit .env and set strong values for API_KEY and DB_PASSWORD
+```
+
+### 3. Create monitoring network
+
+The stack expects an external `monitoring` network (for connecting to a separate observability stack). Create it before first start:
+
+```bash
+docker network create monitoring
+```
+
+### 4. Start the stack
 
 ```bash
 docker-compose up -d
 ```
 
-Wait for initialization (check logs):
+Wait ~30 seconds for the CA to initialize and generate its root certificate.
+
+### 5. Verify
 
 ```bash
-docker-compose logs -f ca
-```
+# All containers healthy?
+docker-compose ps
 
-Look for: `=== CA Initialization Complete ===`
-
-### 3. Verify Services
-
-```bash
-# Check health
+# API healthy?
 curl http://localhost:8888/health
+# Expected: {"status":"healthy", "checks":{"database":"ok","ca_filesystem":"ok","openssl":"ok"}}
 
-# Check OCSP
-curl http://localhost:8888/ocsp
-
-# Check TSA
-curl http://localhost:8899/health
-
-# Check ACME directory
-curl http://localhost:8887/directory
+# Open the UI
+open http://localhost:3001    # macOS
+xdg-open http://localhost:3001 # Linux
+start http://localhost:3001    # Windows
 ```
 
-## API Usage
+Login with the API key you set in `.env`.
 
-### Sign Certificate
+---
+
+## 📚 Documentation
+
+- [`MANUAL.md`](MANUAL.md) — Complete operator manual (setup, daily ops, troubleshooting)
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) — Architectural decisions and trade-offs
+- [`api/README.md`](api/README.md) — Backend API details
+- [`frontend/README.md`](frontend/README.md) — Frontend details
+- [`tasks/lessons.md`](tasks/lessons.md) — Patterns and gotchas learned during development
+- [`BUGFIX_REPORT.md`](BUGFIX_REPORT.md) — History of bugs fixed during development
+- [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) — Common issues and resolutions
+
+---
+
+## 🔑 API Usage
+
+### Authentication
+
+All `/api/v1/*` endpoints require the `X-API-Key` header:
 
 ```bash
-# Generate CSR first
-openssl req -new -newkey rsa:2048 -nodes \
-  -keyout test.key \
-  -out test.csr \
-  -subj "/C=FI/O=Test Org/CN=test.example.com"
-
-# Sign with auth profile
-curl -X POST \
-  -H "X-API-Key: your_secure_api_key" \
-  -F "csr=@test.csr" \
-  -F "profile=auth" \
-  http://localhost:8888/api/v1/sign
-
-# Sign with sign profile
-curl -X POST \
-  -H "X-API-Key: your_secure_api_key" \
-  -F "csr=@test.csr" \
-  -F "profile=sign" \
-  http://localhost:8888/api/v1/sign
+curl -H "X-API-Key: $API_KEY" http://localhost:8888/api/v1/stats
 ```
 
-### List Certificates
+### Sign a certificate (auth profile)
 
 ```bash
-curl -H "X-API-Key: your_secure_api_key" \
-  http://localhost:8888/api/v1/certificates
-
-# Filter by status
-curl -H "X-API-Key: your_secure_api_key" \
-  "http://localhost:8888/api/v1/certificates?status=valid"
-
-# Filter by profile
-curl -H "X-API-Key: your_secure_api_key" \
-  "http://localhost:8888/api/v1/certificates?profile=auth"
+curl -X POST http://localhost:8888/api/v1/sign \
+  -H "X-API-Key: $API_KEY" \
+  -F "csr=@your-csr.pem" \
+  -F "profile=auth"
 ```
 
-### Revoke Certificate
+Profiles supported:
+- `auth` — Authentication certificate (Key Usage: digital signature, key encipherment, data encipherment, key agreement; EKU: clientAuth + serverAuth; supports SAN)
+- `sign` — Signing certificate (Key Usage: nonRepudiation only)
+
+### Revoke
 
 ```bash
-curl -X POST \
-  -H "X-API-Key: your_secure_api_key" \
-  http://localhost:8888/api/v1/revoke/SERIAL_NUMBER
+curl -X POST http://localhost:8888/api/v1/revoke/<serial> \
+  -H "X-API-Key: $API_KEY"
 ```
 
-### Get Certificate Details
+### Full API documentation
 
-```bash
-curl -H "X-API-Key: your_secure_api_key" \
-  http://localhost:8888/api/v1/certificate/SERIAL_NUMBER
+Open http://localhost:8888/docs for the auto-generated Swagger UI.
+
+---
+
+## 🔐 Certificate Profiles
+
+This stack issues certificates compatible with the [X-Road specifications](https://x-road.global/architecture-documents):
+
+### Auth Profile (mTLS)
+
+```
+Key Usage: critical
+  Digital Signature
+  Key Encipherment
+  Data Encipherment
+  Key Agreement
+Extended Key Usage:
+  TLS Web Client Authentication
+  TLS Web Server Authentication
+Subject Alternative Name: <preserved from CSR>
 ```
 
-### Statistics
+### Sign Profile (message signing)
 
-```bash
-curl -H "X-API-Key: your_secure_api_key" \
-  http://localhost:8888/api/v1/stats
+```
+Key Usage: critical
+  Non Repudiation
 ```
 
-## Download CA Certificates
+### TSA Certificate
 
-```bash
-# CA Certificate
-curl http://localhost:8888/certs/ca.cert.pem -o ca.cert.pem
-
-# OCSP Certificate
-curl http://localhost:8888/certs/ocsp.cert.pem -o ocsp.cert.pem
-
-# TSA Certificate
-curl http://localhost:8888/certs/tsa.cert.pem -o tsa.cert.pem
-
-# CRL
-curl http://localhost:8888/crl/ca.crl.pem -o ca.crl.pem
+```
+Extended Key Usage: critical
+  Time Stamping
+Key Usage: critical
+  Non Repudiation
 ```
 
-## OCSP Verification
+### OCSP Certificate
 
-```bash
-# Check certificate status
-openssl ocsp \
-  -issuer ca.cert.pem \
-  -cert your_cert.pem \
-  -url http://localhost:8888/ocsp \
-  -resp_text
+```
+Extended Key Usage: critical
+  OCSP Signing
+Key Usage: critical
+  Digital Signature
 ```
 
-## Monitoring
+---
 
-### Prometheus
+## 🛠️ Tech Stack
 
-Access: `http://localhost:9090`
+### Backend
+- **FastAPI 0.115** — REST framework
+- **SQLModel 0.0.22** — ORM (SQLAlchemy + Pydantic)
+- **Gunicorn + UvicornWorker** — Production WSGI server
+- **structlog** — JSON structured logging
+- **prometheus-client** — Metrics exposition
+- **cryptography** — X.509 / CSR validation
+- **PostgreSQL 15** — Database
 
-Available metrics:
-- `ca_certificates_signed_total{profile}` - Total certs signed by profile
-- `ca_certificates_revoked_total` - Total certs revoked
-- `ca_sign_duration_seconds` - Signing duration histogram
-- `ca_api_requests_total{endpoint,method,status}` - API request counter
+### Frontend
+- **React 18** + **Vite 5** + **TypeScript 5** (strict mode)
+- **TanStack Query 5** — Data fetching/cache
+- **react-hook-form** + **zod** — Forms + validation
+- **Tailwind CSS** + **shadcn/ui** — Styling
+- **Recharts** — Charts
+- **Nginx Alpine** — Production serving
 
-### Grafana
+### Infrastructure
+- **Docker** + **Docker Compose**
+- **OpenSSL 3.5** — PKI core
+- **Alpine Linux** — Base for lightweight services
 
-Access: `http://localhost:3000`
-- Username: `admin`
-- Password: (from `.env` GRAFANA_PASSWORD)
+---
 
-Pre-configured dashboard shows:
-- Total certificates signed/revoked
-- API request rate
-- Signing duration trends
+## ✅ Production Readiness Checklist
 
-## Backup & Recovery
+This stack is **POC/dev/staging ready**. Before deploying to real production:
 
-### Automatic Backups
+- [ ] Replace default `API_KEY` and `DB_PASSWORD` with strong random values
+- [ ] Set `ENVIRONMENT=production` in `.env` (hides `/docs`)
+- [ ] Configure TLS termination (nginx + Let's Encrypt or internal CA)
+- [ ] Restrict network exposure (firewall rules, VPN, or SSH tunnel)
+- [ ] Setup automated backups to an external destination (S3, NFS)
+- [ ] Connect external monitoring stack (Prometheus + Grafana + Loki)
+- [ ] Test disaster recovery procedure
+- [ ] Document operational runbooks
+- [ ] Plan API key rotation strategy
+- [ ] Consider HSM integration (PKCS#11) for CA private key
+- [ ] For ICP-Brasil ACT homologation: pursue formal ITI accreditation
 
-Backups run daily at midnight and are stored in `./backups/` directory.
+---
 
-Retention: Last 30 days
+## 🤝 Contributing
 
-### Manual Backup
+This project follows the X-Road compatibility contract — any PR that affects PKI configuration must validate against the upstream Ansible templates in [`ansible-reference/`](ansible-reference/).
 
-```bash
-docker-compose exec backup sh -c \
-  "tar czf /backups/manual-$(date +%Y%m%d).tar.gz /data/private /data/certs /data/db"
-```
+### Development workflow
 
-### Restore from Backup
+1. Fork the repo
+2. Create a feature branch
+3. Read [`tasks/lessons.md`](tasks/lessons.md) before making changes (it captures non-obvious gotchas)
+4. Run tests: `cd api && pytest`
+5. Update `tasks/lessons.md` if you discover new patterns
+6. Submit PR with description of changes + validation steps
 
-```bash
-# Stop services
-docker-compose down
+---
 
-# Extract backup
-tar xzf backups/ca-backup-YYYYMMDD_HHMMSS.tar.gz
+## 📜 License
 
-# Copy data to volumes
-docker volume create xroad-ca-docker_ca-private
-docker volume create xroad-ca-docker_ca-certs
-docker volume create xroad-ca-docker_ca-db-data
+MIT — see [LICENSE](LICENSE).
 
-# Mount and copy data (adjust paths)
-# ... manual volume restoration steps ...
+---
 
-# Start services
-docker-compose up -d
-```
+## 🙏 Acknowledgments
 
-## Logs
+- [Nordic Institute for Interoperability Solutions (NIIS)](https://niis.org/) for X-Road and the upstream test-CA Ansible role
+- The X-Road open-source community
+- FastAPI, React, and the rest of the ecosystem this stack stands on
 
-### View Logs
+---
 
-```bash
-# All services
-docker-compose logs -f
+## 🔗 Related Projects
 
-# Specific service
-docker-compose logs -f ca-api
-docker-compose logs -f ocsp
-docker-compose logs -f tsa
+- [X-Road](https://github.com/nordic-institute/X-Road) — Official X-Road core
+- [X-Road Documentation](https://docs.x-road.global/) — Official docs
+- [EJBCA Community](https://github.com/Keyfactor/ejbca-ce) — Alternative enterprise CA (PKCS#11/HSM)
 
-# Audit log (JSON format)
-docker-compose exec ca-api tail -f /var/log/ca/audit.jsonl
-```
+---
 
-### Log Files
+## ⚠️ Disclaimer
 
-- `/var/log/ca/audit.jsonl` - Structured audit log (JSON Lines)
-- `/var/log/ca/ocsp.log` - OCSP requests
-- `/var/log/ca/tsa.log` - TSA requests
-- `/var/log/ca/acme.log` - ACME requests
-- `/var/log/ca/crl-updater.log` - CRL update events
+This is a **Test CA** intended for development, integration testing, and staging environments. It is **not certified, accredited, or homologated** by any national PKI authority (including ICP-Brasil/ITI). For production use as a public-trust CA, additional steps including HSM integration, secure audit logs, formal accreditation, and Common Criteria compliance are required.
 
-## X-Road Integration
-
-### Configure Central Server
-
-1. Import CA certificate:
-   ```bash
-   curl http://localhost:8888/certs/ca.cert.pem
-   ```
-
-2. Configure OCSP:
-   - URL: `http://your-ca-server:8888/ocsp`
-
-3. Configure TSA:
-   - URL: `http://your-ca-server:8899`
-
-4. For ACME:
-   - URL: `http://your-ca-server:8887`
-   - Certificate profile: Use `ee.ria.xroad.common.certificateprofile.impl.FiVRKCertificateProfileInfoProvider`
-
-### Sign Security Server Certificates
-
-Use the API endpoints or web interface to sign auth/sign certificates for security servers.
-
-## Security Considerations
-
-**THIS IS A TEST CA - NOT FOR PRODUCTION USE**
-
-For production-grade PKI:
-- Use HSM for private key storage
-- Implement proper access controls
-- Enable audit logging to SIEM
-- Use certificate pinning
-- Implement proper key rotation
-- Consider EJBCA Enterprise or similar solution
-
-## Customization
-
-### DN Parameters
-
-Edit `.env` to customize Distinguished Names:
-
-```bash
-DN_CA_O=Your Organization
-DN_CA_CN=Your CA CN
-DN_OCSP_O=Your Organization
-DN_OCSP_CN=Your OCSP CN
-DN_TSA_O=Your Organization
-DN_TSA_CN=Your TSA CN
-```
-
-Restart services:
-
-```bash
-docker-compose down
-docker-compose up -d
-```
-
-### Certificate Validity
-
-Edit `ca/init.sh` and change `default_days`:
-
-```bash
-default_days = 7300  # 20 years (change as needed)
-```
-
-### CRL Update Interval
-
-Edit `ca/scripts/crl-updater.sh`:
-
-```bash
-sleep 3600  # 1 hour (change as needed)
-```
-
-## Troubleshooting
-
-### CA not initializing
-
-```bash
-docker-compose logs ca
-```
-
-Check for OpenSSL errors or missing environment variables.
-
-### API not responding
-
-```bash
-docker-compose logs ca-api
-curl http://localhost:8888/health
-```
-
-Verify API_KEY is set correctly in `.env`.
-
-### OCSP failures
-
-```bash
-docker-compose logs ocsp
-```
-
-Ensure CA certificates are properly mounted.
-
-### Database connection errors
-
-```bash
-docker-compose logs ca-db
-```
-
-Verify DB_PASSWORD matches in all services.
-
-## Development
-
-### Rebuild Services
-
-```bash
-docker-compose build
-docker-compose up -d
-```
-
-### Access Database
-
-```bash
-docker-compose exec ca-db psql -U ca_user -d ca_db
-```
-
-### Execute Commands in CA
-
-```bash
-docker-compose exec ca bash
-```
-
-## License
-
-This is a test CA implementation for X-Road development and testing.
-Based on official X-Road CA test scripts from nordic-institute/X-Road.
-
-## Support
-
-For X-Road related questions: https://github.com/nordic-institute/X-Road
+The authors are not affiliated with NIIS. X-Road is a trademark of NIIS.
