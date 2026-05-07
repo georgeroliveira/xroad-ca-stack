@@ -1,5 +1,5 @@
 #!/bin/bash
-# X-Road Test CA initializer - Docker port of official Ansible template.
+# X-Road CA initializer - Docker port of official Ansible template.
 # Source: ansible/roles/xroad-ca/templates/init.sh
 
 if [ -f .init ]; then
@@ -8,12 +8,12 @@ if [ -f .init ]; then
 fi
 
 # DN parameters (defaults match ansible/roles/xroad-ca/defaults/main.yml).
-DN_CA_O="${DN_CA_O:-X-Road Test CA}"
-DN_CA_CN="${DN_CA_CN:-Test CA}"
+: "${DN_CA_O:?DN_CA_O is required - set in .env}"
+: "${DN_CA_CN:?DN_CA_CN is required - set in .env}"
 DN_OCSP_O="${DN_OCSP_O:-${DN_CA_O}}"
-DN_OCSP_CN="${DN_OCSP_CN:-Test OCSP}"
+: "${DN_OCSP_CN:?DN_OCSP_CN is required - set in .env}"
 DN_TSA_O="${DN_TSA_O:-${DN_CA_O}}"
-DN_TSA_CN="${DN_TSA_CN:-Test TSA}"
+: "${DN_TSA_CN:?DN_TSA_CN is required - set in .env}"
 
 cd /home/ca/CA
 
@@ -22,7 +22,7 @@ if [ ! -f CA.cnf ]; then
     exit 1
 fi
 
-echo "=== Initializing X-Road Test CA ==="
+echo "=== Initializing X-Road CA ($DN_CA_CN) ==="
 
 # NOTE: private/, certs/, newcerts/, crl/ are Docker named-volume mount
 # points and CANNOT be removed (rm -rf would fail with "Device or

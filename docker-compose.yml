@@ -27,8 +27,12 @@ services:
     build: ./ca
     container_name: xroad-ca-core
     environment:
-      DN_CA_O: ${DN_CA_O:-Test Organization}
-      DN_CA_CN: ${DN_CA_CN:-Test CA CN}
+      DN_CA_O: ${DN_CA_O:?DN_CA_O is required in .env}
+      DN_CA_CN: ${DN_CA_CN:?DN_CA_CN is required in .env}
+      DN_OCSP_O: ${DN_OCSP_O:?DN_OCSP_O is required in .env}
+      DN_OCSP_CN: ${DN_OCSP_CN:?DN_OCSP_CN is required in .env}
+      DN_TSA_O: ${DN_TSA_O:?DN_TSA_O is required in .env}
+      DN_TSA_CN: ${DN_TSA_CN:?DN_TSA_CN is required in .env}
       DB_HOST: ca-db
       DB_NAME: ca_db
       DB_USER: ca_user
@@ -95,8 +99,8 @@ services:
     build: ./ocsp
     container_name: xroad-ca-ocsp
     environment:
-      DN_OCSP_O: ${DN_OCSP_O:-Test Organization}
-      DN_OCSP_CN: ${DN_OCSP_CN:-Test OCSP CN}
+      DN_OCSP_O: ${DN_OCSP_O:?DN_OCSP_O is required in .env}
+      DN_OCSP_CN: ${DN_OCSP_CN:?DN_OCSP_CN is required in .env}
       CA_HOST: ca
     volumes:
       # Read-only — OCSP only reads index.txt and the OCSP cert/key.
@@ -113,8 +117,8 @@ services:
     build: ./tsa
     container_name: xroad-ca-tsa
     environment:
-      DN_TSA_O: ${DN_TSA_O:-Test Organization}
-      DN_TSA_CN: ${DN_TSA_CN:-Test TSA CN}
+      DN_TSA_O: ${DN_TSA_O:?DN_TSA_O is required in .env}
+      DN_TSA_CN: ${DN_TSA_CN:?DN_TSA_CN is required in .env}
       CA_HOST: ca
     volumes:
       # Read-only — TSA only reads the TSA cert/key.

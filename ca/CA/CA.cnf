@@ -1,4 +1,4 @@
-# OpenSSL X-Road Test CA configuration file.
+# OpenSSL X-Road CA configuration file.
 # Aligned with official Ansible role: ansible/roles/xroad-ca/files/home/ca/CA/CA.cnf
 # Critical X-Road extensions preserved exactly as in official template.
 [ default ]

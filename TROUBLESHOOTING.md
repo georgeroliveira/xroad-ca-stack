@@ -51,12 +51,12 @@ docker-compose logs ca
 cat .env
 
 # Ensure all DN parameters are set
-DN_CA_O=Test Organization
-DN_CA_CN=Test CA CN
-DN_OCSP_O=Test Organization
-DN_OCSP_CN=Test OCSP CN
-DN_TSA_O=Test Organization
-DN_TSA_CN=Test TSA CN
+DN_CA_O=Internal X-Road CA
+DN_CA_CN=X-Road CA Root
+DN_OCSP_O=Internal X-Road CA
+DN_OCSP_CN=X-Road OCSP Responder
+DN_TSA_O=Internal X-Road CA
+DN_TSA_CN=X-Road TSA
 ```
 
 #### B. Permission Issues

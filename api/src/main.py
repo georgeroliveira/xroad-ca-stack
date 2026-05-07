@@ -21,13 +21,10 @@ from .routes import certificates, health, metrics, stats
 
 
 def _docs_urls(settings: Settings) -> tuple[str | None, str | None]:
-    """Return (docs_url, redoc_url) — hidden in production."""
-    if settings.is_production:
-        return None, None
+    """Return (docs_url, redoc_url) — always available for internal admin use."""
     return "/docs", "/redoc"
 
 
-@asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Startup/shutdown sequence.
 
