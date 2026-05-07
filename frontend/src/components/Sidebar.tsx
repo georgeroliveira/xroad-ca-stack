@@ -50,8 +50,7 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
         </ul>
       </nav>
       <div className="border-t border-gray-200 p-4 text-xs text-gray-500">
-        <p className="font-medium text-gray-700">Test CA</p>
-        <p className="mt-0.5">Not for production use.</p>
+        <p className="font-medium text-gray-700">Internal X-Road CA</p>
       </div>
     </aside>
   );
