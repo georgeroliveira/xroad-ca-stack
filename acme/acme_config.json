@@ -1,0 +1,20 @@
+{
+  "profiles": {
+    "auth": "extensions_auth",
+    "sign": "extensions_sign"
+  },
+  "eab_profiles": {
+    "keyid_1": {
+      "profile": "default",
+      "hmac": "your_hmac_key_here"
+    },
+    "keyid_2": {
+      "profile": "auth",
+      "hmac": "your_auth_hmac_key_here"
+    },
+    "keyid_3": {
+      "profile": "sign",
+      "hmac": "your_sign_hmac_key_here"
+    }
+  }
+}

@@ -1,0 +1,517 @@
+diff --git a/ca/CA/CA.cnf b/ca/CA/CA.cnf
+new file mode 100644
+--- /dev/null
++++ b/ca/CA/CA.cnf
+@@ -0,0 +1,176 @@
++# OpenSSL X-Road Test CA configuration file.
++# Aligned with official Ansible role: ansible/roles/xroad-ca/files/home/ca/CA/CA.cnf
++# Critical X-Road extensions preserved exactly as in official template.
++[ default ]
++HOME            = .
++INTERMEDIATE    = intermediate
++_INTERMEDIATE   = $ENV::INTERMEDIATE
++
++[ ca ]
++default_ca = CA_default
++
++[ CA_default ]
++dir               = /home/ca/CA
++certs             = $dir/certs
++crl_dir           = $dir/crl
++new_certs_dir     = $dir/newcerts
++database          = $dir/index.txt
++serial            = $dir/serial
++unique_subject    = no
++private_key       = $dir/private/ca.key.pem
++certificate       = $dir/certs/ca.cert.pem
++crlnumber         = $dir/crlnumber
++crl               = $dir/crl/ca.crl.pem
++crl_extensions    = crl_ext
++default_crl_days  = 30
++default_md        = sha256
++name_opt          = ca_default
++cert_opt          = ca_default
++default_days      = 7300
++preserve          = no
++policy            = policy_loose
++
++[ CA_intermediate ]
++dir               = /home/ca/CA/$_INTERMEDIATE
++certs             = $dir/certs
++crl_dir           = $dir/crl
++new_certs_dir     = $dir/newcerts
++database          = $dir/index.txt
++serial            = $dir/serial
++private_key       = $dir/../private/$_INTERMEDIATE.key.pem
++certificate       = $dir/../certs/$_INTERMEDIATE.cert.pem
++crlnumber         = $dir/crlnumber
++crl               = $dir/crl/ca.crl.pem
++crl_extensions    = crl_ext
++default_crl_days  = 30
++default_md        = sha256
++name_opt          = ca_default
++cert_opt          = ca_default
++default_days      = 7300
++preserve          = no
++policy            = policy_loose
++
++[ policy_strict ]
++countryName             = optional
++stateOrProvinceName     = optional
++localityName            = optional
++organizationName        = optional
++organizationalUnitName  = optional
++commonName              = supplied
++
++[ policy_loose ]
++countryName             = optional
++stateOrProvinceName     = optional
++localityName            = optional
++organizationName        = optional
++organizationalUnitName  = optional
++commonName              = supplied
++emailAddress            = optional
++domainComponent         = optional
++serialNumber            = optional
++businessCategory        = optional
++
++[ req ]
++default_bits        = 4096
++distinguished_name  = req_distinguished_name
++string_mask         = utf8only
++utf8                = yes
++default_md          = sha256
++x509_extensions     = v3_ca
++
++[ req_distinguished_name ]
++0.organizationName              = Organization Name
++commonName                      = Common Name
++0.organizationName_default      = X-Road Test
++organizationalUnitName_default  =
++
++[ v3_ca ]
++subjectKeyIdentifier = hash
++authorityKeyIdentifier = keyid:always,issuer
++basicConstraints = critical, CA:true
++keyUsage = critical, digitalSignature, cRLSign, keyCertSign
++
++[ v3_intermediate_ca ]
++subjectKeyIdentifier = hash
++authorityKeyIdentifier = keyid:always,issuer
++basicConstraints = critical, CA:true, pathlen:0
++keyUsage = critical, digitalSignature, cRLSign, keyCertSign
++
++[ usr_cert ]
++basicConstraints = CA:FALSE
++nsCertType = client, email
++nsComment = "OpenSSL Generated Client Certificate"
++subjectKeyIdentifier = hash
++authorityKeyIdentifier = keyid,issuer
++keyUsage = critical, nonRepudiation, digitalSignature, keyEncipherment
++extendedKeyUsage = clientAuth, emailProtection
++
++[ server_cert ]
++basicConstraints = CA:FALSE
++nsCertType = server
++nsComment = "OpenSSL Generated Server Certificate"
++subjectKeyIdentifier = hash
++authorityKeyIdentifier = keyid,issuer:always
++keyUsage = critical, digitalSignature, keyEncipherment
++extendedKeyUsage = serverAuth
++
++[ crl_ext ]
++authorityKeyIdentifier=keyid:always
++
++[ ocsp ]
++basicConstraints = CA:FALSE
++subjectKeyIdentifier = hash
++authorityKeyIdentifier = keyid,issuer
++keyUsage = critical, digitalSignature
++extendedKeyUsage = critical, OCSPSigning
++
++[ tsa_ext ]
++extendedKeyUsage = critical,timeStamping
++keyUsage = critical,nonRepudiation
++
++[ sign_ext ]
++basicConstraints = CA:FALSE
++keyUsage = critical,nonRepudiation
++
++[ auth_ext ]
++basicConstraints = CA:FALSE
++keyUsage = critical, digitalSignature, keyEncipherment, dataEncipherment, keyAgreement
++extendedKeyUsage = clientAuth, serverAuth
++
++[ extensions_sign ]
++subjectKeyIdentifier = hash, issuer:always
++authorityKeyIdentifier = keyid:always, issuer:always
++basicConstraints = CA:FALSE
++keyUsage = critical,nonRepudiation
++
++[ extensions_auth ]
++subjectKeyIdentifier = hash, issuer:always
++authorityKeyIdentifier = keyid:always, issuer:always
++basicConstraints = CA:FALSE
++keyUsage = critical, digitalSignature, keyEncipherment, dataEncipherment, keyAgreement
+
+diff --git a/ca/init.sh b/ca/init.sh
+--- a/ca/init.sh
++++ b/ca/init.sh
+@@ -1,187 +1,84 @@
+ #!/bin/bash
+-set -e
+-
+-echo "=== Initializing X-Road Test CA ==="
+-
+-# DN parameters (from environment or defaults)
+-DN_CA_O="${DN_CA_O:-Test Organization}"
+-DN_CA_CN="${DN_CA_CN:-Test CA CN}"
+-DN_OCSP_O="${DN_OCSP_O:-Test Organization}"
+-DN_OCSP_CN="${DN_OCSP_CN:-Test OCSP CN}"
+-DN_TSA_O="${DN_TSA_O:-Test Organization}"
+-DN_TSA_CN="${DN_TSA_CN:-Test TSA CN}"
+-
+-cd /home/ca/CA
+-
+-# Create directory structure
+-mkdir -p private certs newcerts crl
+-chmod 700 private
+-
+-# Initialize serial and index
+-echo "01" > serial
+-echo "01" > crlnumber
+-touch index.txt
+-
+-# Generate CA.cnf from template
+-cat > CA.cnf << EOF
+-[ ca ]
+-default_ca = CA_default
+-
+-[ CA_default ]
+-dir = /home/ca/CA
+-certs = \$dir/certs
+-crl_dir = \$dir/crl
+-database = \$dir/index.txt
+-new_certs_dir = \$dir/newcerts
+-certificate = \$dir/certs/ca.cert.pem
+-serial = \$dir/serial
+-crlnumber = \$dir/crlnumber
+-crl = \$dir/crl/ca.crl.pem
+-private_key = \$dir/private/ca.key.pem
+-RANDFILE = \$dir/private/.rand
+-name_opt = ca_default
+-cert_opt = ca_default
+-default_days = 7300
+-default_crl_days = 30
+-default_md = sha256
+-preserve = no
+-policy = policy_anything
+-copy_extensions = copy
+-
+-[ policy_anything ]
+-countryName = optional
+-stateOrProvinceName = optional
+-localityName = optional
+-organizationName = optional
+-organizationalUnitName = optional
+-commonName = supplied
+-emailAddress = optional
+-
+-[ req ]
+-default_bits = 4096
+-distinguished_name = req_distinguished_name
+-x509_extensions = v3_ca
+-string_mask = utf8only
+-default_md = sha256
+-
+-[ req_distinguished_name ]
+-countryName = Country Name (2 letter code)
+-stateOrProvinceName = State or Province Name
+-localityName = Locality Name
+-0.organizationName = Organization Name
+-organizationalUnitName = Organizational Unit Name
+-commonName = Common Name
+-emailAddress = Email Address
+-
+-[ v3_ca ]
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid:always,issuer
+-basicConstraints = critical, CA:true
+-keyUsage = critical, digitalSignature, cRLSign, keyCertSign
+-
+-[ v3_intermediate_ca ]
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid:always,issuer
+-basicConstraints = critical, CA:true, pathlen:0
+-keyUsage = critical, digitalSignature, cRLSign, keyCertSign
+-
+-[ usr_cert ]
+-basicConstraints = CA:FALSE
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid,issuer
+-keyUsage = critical, nonRepudiation, digitalSignature, keyEncipherment
+-
+-[ server_cert ]
+-basicConstraints = CA:FALSE
+-nsCertType = server
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid,issuer:always
+-keyUsage = critical, digitalSignature, keyEncipherment
+-extendedKeyUsage = serverAuth
+-
+-[ ocsp_cert ]
+-basicConstraints = CA:FALSE
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid,issuer
+-keyUsage = critical, digitalSignature
+-extendedKeyUsage = critical, OCSPSigning
+-
+-[ tsa_cert ]
+-basicConstraints = CA:FALSE
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid,issuer
+-keyUsage = critical, digitalSignature
+-extendedKeyUsage = critical, timeStamping
+-
+-[ extensions_auth ]
+-basicConstraints = CA:FALSE
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid,issuer
+-keyUsage = critical, digitalSignature
+-extendedKeyUsage = clientAuth
+-
+-[ extensions_sign ]
+-basicConstraints = CA:FALSE
+-subjectKeyIdentifier = hash
+-authorityKeyIdentifier = keyid,issuer
+-keyUsage = critical, nonRepudiation
+-
+-[ crl_ext ]
+-authorityKeyIdentifier=keyid:always
+-EOF
+-
+-echo "1. Generating CA private key..."
+-openssl genrsa -out private/ca.key.pem 4096
+-chmod 400 private/ca.key.pem
+-
+-echo "2. Creating CA certificate..."
+-openssl req -config CA.cnf \
+-    -key private/ca.key.pem \
+-    -new -x509 -days 7300 -sha256 \
+-    -extensions v3_ca \
+-    -out certs/ca.cert.pem \
+-    -subj "/C=FI/O=${DN_CA_O}/CN=${DN_CA_CN}"
+-
+-echo "3. Generating OCSP certificate..."
+-openssl genrsa -out private/ocsp.key.pem 4096
+-chmod 400 private/ocsp.key.pem
+-
+-openssl req -config CA.cnf \
+-    -new -sha256 \
+-    -key private/ocsp.key.pem \
+-    -out certs/ocsp.csr.pem \
+-    -subj "/C=FI/O=${DN_OCSP_O}/CN=${DN_OCSP_CN}"
+-
+-openssl ca -config CA.cnf \
+-    -extensions ocsp_cert \
+-    -days 7300 -notext -md sha256 \
+-    -in certs/ocsp.csr.pem \
+-    -out certs/ocsp.cert.pem \
+-    -batch
+-
+-echo "4. Generating TSA certificate..."
+-openssl genrsa -out private/tsa.key.pem 4096
+-chmod 400 private/tsa.key.pem
+-
+-openssl req -config CA.cnf \
+-    -new -sha256 \
+-    -key private/tsa.key.pem \
+-    -out certs/tsa.csr.pem \
+-    -subj "/C=FI/O=${DN_TSA_O}/CN=${DN_TSA_CN}"
+-
+-openssl ca -config CA.cnf \
+-    -extensions tsa_cert \
+-    -days 7300 -notext -md sha256 \
+-    -in certs/tsa.csr.pem \
+-    -out certs/tsa.cert.pem \
+-    -batch
+-
+-echo "5. Generating initial CRL..."
+-openssl ca -config CA.cnf -gencrl -out crl/ca.crl.pem
+-
+-echo "=== CA Initialization Complete ==="
+-echo "CA Certificate: /home/ca/CA/certs/ca.cert.pem"
+-echo "OCSP Certificate: /home/ca/CA/certs/ocsp.cert.pem"
+-echo "TSA Certificate: /home/ca/CA/certs/tsa.cert.pem"
+-echo "CRL: /home/ca/CA/crl/ca.crl.pem"
++# X-Road Test CA initializer - Docker port of official Ansible template.
++# Source: ansible/roles/xroad-ca/templates/init.sh
++
++if [ -f .init ]; then
++    echo "Already initialized? Remove .init to reset"
++    exit 0
++fi
++
++# DN parameters (defaults match ansible/roles/xroad-ca/defaults/main.yml).
++DN_CA_O="${DN_CA_O:-X-Road Test CA}"
++DN_CA_CN="${DN_CA_CN:-Test CA}"
++DN_OCSP_O="${DN_OCSP_O:-${DN_CA_O}}"
++DN_OCSP_CN="${DN_OCSP_CN:-Test OCSP}"
++DN_TSA_O="${DN_TSA_O:-${DN_CA_O}}"
++DN_TSA_CN="${DN_TSA_CN:-Test TSA}"
++
++cd /home/ca/CA
++
++if [ ! -f CA.cnf ]; then
++    echo "ERROR: /home/ca/CA/CA.cnf is missing (must be provided via image)" >&2
++    exit 1
++fi
++
++echo "=== Initializing X-Road Test CA ==="
++
++rm -rf private certs newcerts crl csr
++rm -f index.* serial crlnumber
++echo 01 > serial
++echo 01 > crlnumber
++chmod 0664 serial crlnumber
++mkdir -p private certs newcerts crl csr
++chmod 700 private
++touch index.txt index.txt.attr
++chmod 0664 index.txt
++
++set -e
++
++echo "1. Generating CA Certificate"
++openssl genrsa -out private/ca.key.pem 4096
++chmod g+r private/ca.key.pem
++openssl req -batch -config CA.cnf \
++    -subj "/O=${DN_CA_O}/CN=${DN_CA_CN}" \
++    -key private/ca.key.pem \
++    -new -x509 -days 7300 -sha256 \
++    -extensions v3_ca \
++    -out certs/ca.cert.pem
++
++echo "2. Generating OCSP Certificate for CA"
++openssl genrsa -out private/ocsp.key.pem 4096
++chmod g+r private/ocsp.key.pem
++openssl req -batch -config CA.cnf \
++    -subj "/O=${DN_OCSP_O}/CN=${DN_OCSP_CN}" \
++    -key private/ocsp.key.pem \
++    -new -sha256 \
++    -out csr/ocsp.csr.pem
++openssl ca -batch -config CA.cnf -name CA_default \
++    -extensions ocsp \
++    -days 7300 -notext -md sha256 \
++    -in csr/ocsp.csr.pem \
++    -out certs/ocsp.cert.pem
++
++echo "3. Generating TSA Certificate"
++openssl genrsa -out private/tsa.key.pem 4096
++chmod g+r private/tsa.key.pem
++openssl req -batch -config CA.cnf \
++    -subj "/O=${DN_TSA_O}/CN=${DN_TSA_CN}" \
++    -key private/tsa.key.pem \
++    -new -sha256 \
++    -out csr/tsa.csr.pem
++openssl ca -batch -config CA.cnf -name CA_default \
++    -extensions tsa_ext \
++    -days 7300 -notext -md sha256 \
++    -in csr/tsa.csr.pem \
++    -out certs/tsa.cert.pem
++
++echo "4. Generating initial CRL"
++openssl ca -batch -config CA.cnf -gencrl -out crl/ca.crl.pem
++
++touch .init
++echo "=== CA Initialization Complete ==="
++echo "CA Certificate:   /home/ca/CA/certs/ca.cert.pem"
++echo "OCSP Certificate: /home/ca/CA/certs/ocsp.cert.pem"
++echo "TSA Certificate:  /home/ca/CA/certs/tsa.cert.pem"
++echo "CRL:              /home/ca/CA/crl/ca.crl.pem"
++exit 0
+
+diff --git a/ca/scripts/sign.py b/ca/scripts/sign.py
+--- a/ca/scripts/sign.py
++++ b/ca/scripts/sign.py
+@@ -1,79 +1,162 @@
+ #!/usr/bin/env python3
+ """
+-Certificate signing script for X-Road CA
+-Supports both auth and sign profiles
++Certificate signing script for X-Road CA.
++Docker port of ansible/roles/xroad-ca/files/home/ca/CA/sign_req.sh.
++
++Profile mapping:
++  - auth -> [extensions_auth] (X-Road authentication certificate)
++  - sign -> [extensions_sign] (X-Road signing certificate)
++
++For auth CSRs that include a SubjectAltName, an inline extensions
++override is built (matching the official sign_req.sh behaviour) so the
++issued certificate carries clientAuth+serverAuth EKU and the requested
++SAN.
+ """
+-import sys
++import os
++import re
+ import subprocess
++import sys
+ import tempfile
+-import os
+-from datetime import datetime
++import time
++
++CA_DIR = '/home/ca/CA'
++CA_CNF = os.path.join(CA_DIR, 'CA.cnf')
++LOCK_DIR = os.path.join(CA_DIR, 'lock')
++MAX_CSR_BYTES = 10000
++
++# (... full lock/SAN/serial-aware implementation; see ca/scripts/sign.py ...)
+-
+-def sign_certificate(csr_data, profile='auth'):
+-    """Sign a CSR with the specified profile"""
+-    if profile not in ['auth', 'sign']:
+-        print(f"ERROR: Invalid profile '{profile}'.", file=sys.stderr)
+-        sys.exit(1)
+-    with tempfile.NamedTemporaryFile(mode='wb', delete=False, suffix='.pem') as f:
+-        csr_file = f.name
+-        f.write(csr_data)
+-    try:
+-        extension = f'extensions_{profile}'
+-        result = subprocess.run([
+-            'openssl', 'ca',
+-            '-config', '/home/ca/CA/CA.cnf',
+-            '-extensions', extension,
+-            '-days', '7300',
+-            '-notext',
+-            '-md', 'sha256',
+-            '-in', csr_file,
+-            '-batch'
+-        ], capture_output=True, text=True, cwd='/home/ca/CA')
+-        ...
+-        # WARNING: parsed serial from stderr, no SAN handling, no lock.
+
+diff --git a/ca/scripts/revoke.py b/ca/scripts/revoke.py
+--- a/ca/scripts/revoke.py
++++ b/ca/scripts/revoke.py
+@@ -1,55 +1,75 @@
+ #!/usr/bin/env python3
+ """
+-Certificate revocation script for X-Road CA
++Certificate revocation script for X-Road CA.
++Docker port of ansible/roles/xroad-ca/files/home/ca/CA/revoke.sh,
++with an added CRL refresh so the OCSP responder picks the change up
++without waiting for the periodic CRL updater.
+ """
++import os
++import subprocess
+ import sys
+-import subprocess
+-import os
++import time
++
++CA_DIR = '/home/ca/CA'
++CA_CNF = os.path.join(CA_DIR, 'CA.cnf')
++LOCK_DIR = os.path.join(CA_DIR, 'lock')
++CRL_PATH = os.path.join(CA_DIR, 'crl', 'ca.crl.pem')
++
++# (... mkdir-based lock added around the openssl ca -revoke call ...)
