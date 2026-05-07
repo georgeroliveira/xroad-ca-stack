@@ -313,30 +313,32 @@ docker-compose exec ca openssl ca -config /home/ca/CA/CA.cnf -gencrl \
   -out /home/ca/CA/crl/ca.crl.pem
 ```
 
-### 9. Prometheus Not Collecting Metrics
+### 9. Metrics Endpoint Not Responding
 
 **Symptoms**:
-- Grafana shows "No data"
-- Metrics endpoint returns 404
+- `curl http://localhost:8888/metrics` returns error or empty response
+- External monitoring stack reports CA target as DOWN
 
 **Diagnosis**:
 ```bash
-# Test metrics endpoint
-curl http://localhost:8888/metrics
+# Test metrics endpoint directly
+curl -v http://localhost:8888/metrics
 
-# Check Prometheus targets
-# Visit http://localhost:9090/targets
+# Check ca-api logs
+docker compose logs ca-api --tail=50
 ```
 
 **Solution**:
 ```bash
-# Verify prometheus.yml
-docker-compose exec prometheus cat /etc/prometheus/prometheus.yml
+# Restart ca-api
+docker compose restart ca-api
 
-# Restart Prometheus
-docker-compose restart prometheus
+# Verify monitoring network exists and is connected
+docker network inspect monitoring
 ```
 
+For external monitoring stack issues (Prometheus, Grafana, Loki),
+refer to the `xroad-observability-stack` repository.
 ### 10. Backup Fails
 
 **Symptoms**:

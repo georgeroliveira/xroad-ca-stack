@@ -69,4 +69,3 @@ health:
 	@curl -sf http://localhost:8888/ocsp && echo "✓ OCSP: healthy" || echo "✗ OCSP: unhealthy"
 	@curl -sf http://localhost:8899/health && echo "✓ TSA: healthy" || echo "✗ TSA: unhealthy"
 	@curl -sf http://localhost:8887/directory && echo "✓ ACME: healthy" || echo "✗ ACME: unhealthy"
-	@curl -sf http://localhost:9090/-/healthy && echo "✓ Prometheus: healthy" || echo "✗ Prometheus: unhealthy"

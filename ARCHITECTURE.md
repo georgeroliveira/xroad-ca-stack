@@ -212,29 +212,16 @@ Automated certificate issuance for X-Road Security Servers.
 
 **Retention**: 30 days
 
-### 10. Prometheus
+### 10. Monitoring (External Stack)
 
-**Container**: `prometheus`  
-**Port**: 9090
+**Note**: Prometheus, Grafana, Loki, and Alertmanager are NOT part of this stack.
+They run in a separate `xroad-observability-stack` and connect via the external
+`monitoring` Docker network to scrape the `ca-api:8888/metrics` endpoint.
 
-**Metrics Collected**:
-- `ca_certificates_signed_total{profile}`
-- `ca_certificates_revoked_total`
-- `ca_sign_duration_seconds`
-- `ca_api_requests_total{endpoint,method,status}`
+The CA stack only **exposes** metrics - visualization and alerting are
+responsibility of the dedicated observability stack.
 
-**Scrape Interval**: 15 seconds
-
-### 11. Grafana
-
-**Container**: `grafana`  
-**Port**: 3000
-
-**Dashboards**:
-- Certificate issuance trends
-- API performance metrics
-- System health overview
-
+See `README.md` -> "External monitoring stack" for details.
 ## Data Flow
 
 ### Certificate Signing Flow

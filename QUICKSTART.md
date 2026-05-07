@@ -18,7 +18,6 @@ nano .env
 # CRITICAL: Change these values
 DB_PASSWORD=your_secure_password_here
 API_KEY=your_secure_api_key_here
-GRAFANA_PASSWORD=your_grafana_password
 ```
 
 ### 3. Start Services
@@ -94,13 +93,13 @@ curl http://localhost:8888/certs/tsa.cert.pem -o tsa.cert.pem
 ./test-api.sh
 ```
 
-## Access Monitoring
+## Monitoring (External Stack)
 
-- **Prometheus**: http://localhost:9090
-- **Grafana**: http://localhost:3000
-  - Username: `admin`
-  - Password: (from .env GRAFANA_PASSWORD)
+This CA stack exposes Prometheus metrics at `http://localhost:8888/metrics`.
 
+A separate observability stack (`xroad-observability-stack`) handles
+visualization and alerting. It connects to this CA via the external
+`monitoring` Docker network. See `README.md` for setup.
 ## Common Commands
 
 ```bash
