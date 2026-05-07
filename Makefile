@@ -60,7 +60,7 @@ backup:
 	@echo "Backup created in ./backups/"
 
 stats:
-	@curl -s -H "X-API-Key: $${API_KEY:-ChangeThisSecureApiKey456!}" \
+	@curl -s -H "X-API-Key: $${API_KEY:-YOUR-API-KEY-HERE}" \
 		http://localhost:8888/api/v1/stats | jq .
 
 health:

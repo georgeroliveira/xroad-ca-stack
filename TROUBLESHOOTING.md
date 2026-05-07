@@ -101,7 +101,7 @@ Check API key matches:
 cat .env | grep API_KEY
 
 # In request
-curl -H "X-API-Key: ChangeThisSecureApiKey456!" \
+curl -H "X-API-Key: YOUR-API-KEY-HERE" \
   http://localhost:8888/api/v1/stats
 ```
 

@@ -3,7 +3,7 @@
 
 set -e
 
-API_KEY="${API_KEY:-ChangeThisSecureApiKey456!}"
+API_KEY="${API_KEY:-YOUR-API-KEY-HERE}"
 BASE_URL="${BASE_URL:-http://localhost:8888}"
 
 echo "=== X-Road CA API Test Suite ==="

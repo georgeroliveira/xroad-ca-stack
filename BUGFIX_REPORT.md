@@ -56,7 +56,7 @@ docker-compose logs ca-api | tail -20    # no Python import errors
 
 # Successful sign of a complete CSR:
 curl -s -X POST \
-  -H "X-API-Key: ChangeThisSecureApiKey456!" \
+  -H "X-API-Key: YOUR-API-KEY-HERE" \
   -F "csr=@/tmp/test.csr" \
   -F "profile=auth" \
   http://ca-api:8888/api/v1/sign
@@ -67,7 +67,7 @@ openssl req -new -newkey rsa:2048 -nodes \
   -keyout /tmp/no_c.key -out /tmp/no_c.csr \
   -subj "/O=Test Org/CN=test.xroad.local"
 curl -s -X POST \
-  -H "X-API-Key: ChangeThisSecureApiKey456!" \
+  -H "X-API-Key: YOUR-API-KEY-HERE" \
   -F "csr=@/tmp/no_c.csr" \
   -F "profile=auth" \
   http://ca-api:8888/api/v1/sign
@@ -216,7 +216,7 @@ docker-compose exec ca bash -c "
     -keyout /tmp/test.key -out /tmp/test.csr \\
     -subj '/C=BR/O=Test Org/CN=test.xroad.local'
   curl -s -X POST \\
-    -H 'X-API-Key: ChangeThisSecureApiKey456!' \\
+    -H 'X-API-Key: YOUR-API-KEY-HERE' \\
     -F 'csr=@/tmp/test.csr' \\
     -F 'profile=auth' \\
     http://ca-api:8888/api/v1/sign
@@ -355,7 +355,7 @@ openssl req -new -newkey rsa:2048 -nodes \
   -keyout /tmp/test.key -out /tmp/test.csr \
   -config /tmp/san.cnf
 curl -s -X POST \
-  -H "X-API-Key: ChangeThisSecureApiKey456!" \
+  -H "X-API-Key: YOUR-API-KEY-HERE" \
   -F "csr=@/tmp/test.csr" \
   -F "profile=auth" \
   http://ca-api:8888/api/v1/sign | tee /tmp/resp.json
@@ -502,7 +502,7 @@ openssl req -new -newkey rsa:2048 -nodes \
   -keyout /tmp/sign.key -out /tmp/sign.csr \
   -subj "/C=BR/O=Test Org/CN=test-sign.xroad.local"
 curl -s -X POST \
-  -H "X-API-Key: ChangeThisSecureApiKey456!" \
+  -H "X-API-Key: YOUR-API-KEY-HERE" \
   -F "csr=@/tmp/sign.csr" \
   -F "profile=sign" \
   http://ca-api:8888/api/v1/sign | tee /tmp/sign-resp.json
@@ -541,7 +541,7 @@ openssl req -new -newkey rsa:2048 -nodes \
   -keyout /tmp/auth.key -out /tmp/auth.csr \
   -config /tmp/san.cnf
 curl -s -X POST \
-  -H "X-API-Key: ChangeThisSecureApiKey456!" \
+  -H "X-API-Key: YOUR-API-KEY-HERE" \
   -F "csr=@/tmp/auth.csr" \
   -F "profile=auth" \
   http://ca-api:8888/api/v1/sign | tee /tmp/auth-resp.json

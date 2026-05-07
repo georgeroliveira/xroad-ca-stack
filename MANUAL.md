@@ -101,7 +101,7 @@ Se o segundo comando mostrar containers ou tabela vazia (sem erro), Docker está
 
 Sua API Key padrão é:
 ```
-ChangeThisSecureApiKey456!
+YOUR-API-KEY-HERE
 ```
 
 Está em `.env` no projeto. **Nunca compartilhe.**
@@ -204,7 +204,7 @@ Abra: **http://localhost:3001**
 
 ### 4.2 Login
 
-- **API Key:** `ChangeThisSecureApiKey456!`
+- **API Key:** `YOUR-API-KEY-HERE`
 - Click "Connect"
 
 ### 4.3 Navegação
@@ -265,7 +265,7 @@ Invoke-RestMethod http://localhost:8888/health
 
 #### Stats (precisa auth)
 ```powershell
-$apiKey = "ChangeThisSecureApiKey456!"
+$apiKey = "YOUR-API-KEY-HERE"
 Invoke-RestMethod -Uri "http://localhost:8888/api/v1/stats" -Headers @{"X-API-Key"=$apiKey}
 ```
 
@@ -350,7 +350,7 @@ openssl req -new -newkey rsa:2048 -nodes `
 ### 6.3 Assinar via API REST (PowerShell)
 
 ```powershell
-$apiKey = "ChangeThisSecureApiKey456!"
+$apiKey = "YOUR-API-KEY-HERE"
 
 # Caminho do CSR local
 $csrPath = "C:\caminho\test.csr"
@@ -367,7 +367,7 @@ curl.exe -X POST `
 
 ```powershell
 docker-compose exec ca bash -c "curl -s -X POST `
-  -H 'X-API-Key: ChangeThisSecureApiKey456!' `
+  -H 'X-API-Key: YOUR-API-KEY-HERE' `
   -F 'csr=@/tmp/test.csr' `
   -F 'profile=auth' `
   http://ca-api:8888/api/v1/sign"
@@ -537,7 +537,7 @@ docker-compose ps
 Invoke-RestMethod http://localhost:8888/health
 
 # 3. Stats
-$apiKey = "ChangeThisSecureApiKey456!"
+$apiKey = "YOUR-API-KEY-HERE"
 Invoke-RestMethod -Uri "http://localhost:8888/api/v1/stats" -Headers @{"X-API-Key"=$apiKey}
 
 # 4. Logs últimos 5 min (procurar errors)
@@ -597,10 +597,10 @@ docker-compose up <serviço>
 
 ```powershell
 # ERRADO: aspas simples na shell
-$apiKey = 'ChangeThisSecureApiKey456!'
+$apiKey = 'YOUR-API-KEY-HERE'
 
 # CERTO: aspas duplas + variável
-$apiKey = "ChangeThisSecureApiKey456!"
+$apiKey = "YOUR-API-KEY-HERE"
 
 # Verificar valor
 Write-Host "Key: '$apiKey'"
@@ -831,7 +831,7 @@ function xroad-status { docker-compose ps; Invoke-RestMethod http://localhost:88
 function xroad-ui { Start-Process "http://localhost:3001" }
 function xroad-api { Start-Process "http://localhost:8888/docs" }
 function xroad-stats {
-    $apiKey = "ChangeThisSecureApiKey456!"
+    $apiKey = "YOUR-API-KEY-HERE"
     Invoke-RestMethod -Uri "http://localhost:8888/api/v1/stats" -Headers @{"X-API-Key"=$apiKey}
 }
 ```
