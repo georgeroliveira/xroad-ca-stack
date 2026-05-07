@@ -18,7 +18,7 @@ const ARTIFACTS: Artifact[] = [
   {
     key: 'ca',
     title: 'CA Certificate',
-    description: 'Root certificate of this Test CA. Distribute this to clients that should trust certificates we issue.',
+    description: 'Root certificate of this Internal X-Road CA. Distribute this to clients that should trust certificates we issue.',
     filename: 'ca.cert.pem',
     url: '/certs/ca.cert.pem',
   },
