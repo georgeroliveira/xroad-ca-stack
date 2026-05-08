@@ -44,7 +44,7 @@ def ocsp_responder():
             '-CA', CA_CERT,
             '-rsigner', OCSP_CERT,
             '-rkey', OCSP_KEY,
-            '-nmin', '1',  # Update interval
+            '-nmin', '60',  # Update interval
             '-reqin', '-',  # Read request from stdin
             '-respout', '-'  # Write response to stdout
         ], input=ocsp_request, capture_output=True, timeout=10)
