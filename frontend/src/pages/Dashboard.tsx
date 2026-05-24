@@ -18,8 +18,8 @@ import { toast } from 'sonner';
 
 const REFRESH_MS = 30_000;
 
-const STATUS_COLORS = ['#22c55e', '#ef4444']; // green / red
-const PROFILE_COLORS = ['#2563eb', '#64748b']; // blue / slate
+const STATUS_COLORS = ['#1C9B72', '#ef4444']; // accent green / red
+const PROFILE_COLORS = ['#1B2340', '#2E4A73']; // brand-600 / brand-500
 
 function StatCard({
   label, value, icon: Icon, accent, loading,
