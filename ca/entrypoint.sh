@@ -17,6 +17,15 @@ chown -R ca:ca "${CA_HOME}" "${LOG_DIR}"
 chmod 700 "${CA_HOME}/private" 2>/dev/null || mkdir -p "${CA_HOME}/private" && chmod 700 "${CA_HOME}/private"
 echo "=== Permissions adjusted ==="
 
+CA_SEED="/usr/share/ca-seed"
+if [ ! -f "${CA_HOME}/CA.cnf" ] && [ -f "${CA_SEED}/CA.cnf" ]; then
+    echo "=== Seeding CA template files into empty volume ==="
+    cp -a "${CA_SEED}/." "${CA_HOME}/"
+    chown -R ca:ca "${CA_HOME}"
+    chmod 700 "${CA_HOME}/private" 2>/dev/null || true
+    echo "=== CA template seeded (awaiting init or setup wizard) ==="
+fi
+
 dn_ready=true
 for var in DN_CA_O DN_CA_CN DN_OCSP_CN DN_TSA_CN; do
     if [ -z "${!var:-}" ]; then

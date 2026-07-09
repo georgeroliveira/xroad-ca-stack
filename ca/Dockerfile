@@ -18,7 +18,12 @@ RUN useradd -m -s /bin/bash ca
 COPY requirements.txt /tmp/
 RUN pip3 install -r /tmp/requirements.txt
 
-# Copiar estrutura CA
+# Copiar templates PKI (seed para volume vazio no primeiro boot)
+COPY CA/ /usr/share/ca-seed/
+COPY init.sh /usr/share/ca-seed/init.sh
+RUN chmod +x /usr/share/ca-seed/init.sh
+
+# Baseline em /home/ca/CA (sobrescrito pelo volume em runtime)
 COPY CA/ /home/ca/CA/
 COPY scripts/ /usr/local/bin/
 RUN chmod +x /usr/local/bin/*.sh /usr/local/bin/*.py 2>/dev/null || true

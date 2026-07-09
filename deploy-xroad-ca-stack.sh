@@ -210,6 +210,11 @@ IP:           ${server_ip}
 API_KEY:      ${api_key}
 DB_PASSWORD:  ${db_password}
 
+Proximo passo (1a execucao):
+  1. Abra o frontend: http://${server_ip}:${FRONTEND_PORT}
+  2. Preencha o wizard "Configurar nova CA" (nome do cliente)
+  3. Faca login com a API_KEY acima
+
 Endpoints:
   Frontend:   http://${server_ip}:${FRONTEND_PORT}
   API:        http://${server_ip}:${API_PORT}
@@ -228,7 +233,7 @@ EOF
 # ===== Configuração de Ambiente =====
 
 configurar_env_file() {
-  log INFO "Configurando arquivo .env..."
+  log INFO "Configurando .env (API_KEY + DB_PASSWORD; DN_* opcional via wizard)..."
 
   local api_key db_password
   local recriar=false
@@ -236,8 +241,8 @@ configurar_env_file() {
   if [[ ! -f "$ENV_FILE" ]]; then
     log INFO "Arquivo .env nao existe - gerando automaticamente"
     recriar=true
-  elif grep -q "CHANGE-ME" "$ENV_FILE"; then
-    log INFO "Arquivo .env contem placeholders - regenerando credenciais"
+  elif grep -qE '^(API_KEY|DB_PASSWORD)=CHANGE-ME' "$ENV_FILE"; then
+    log INFO "Arquivo .env contem placeholders de credenciais - regenerando"
     recriar=true
   fi
 
@@ -260,6 +265,7 @@ configurar_env_file() {
     salvar_credenciais_arquivo "$api_key" "$db_password"
 
     log OK "Credenciais geradas e salvas em ${CREDS_FILE} (modo 0400)"
+    log INFO "DN_* permanecem vazios — identidade da CA via wizard no frontend"
 
     unset api_key db_password
   fi
@@ -272,8 +278,8 @@ validar_env_file() {
 
   [[ -f "$ENV_FILE" ]] || die "Arquivo .env nao encontrado"
 
-  grep -q "CHANGE-ME" "$ENV_FILE" \
-    && die ".env ainda contem valores 'CHANGE-ME'"
+  grep -qE '^(API_KEY|DB_PASSWORD)=CHANGE-ME' "$ENV_FILE" \
+    && die ".env ainda contem placeholders em API_KEY ou DB_PASSWORD"
 
   local api_key db_password environment
 
@@ -361,18 +367,23 @@ subir_stack() {
 # ===== Validação Pós-Deploy =====
 
 aguardar_health() {
-  log INFO "Aguardando API ficar healthy (timeout: ${HEALTH_CHECK_TIMEOUT}s)..."
+  log INFO "Aguardando API responder (timeout: ${HEALTH_CHECK_TIMEOUT}s)..."
 
   local elapsed=0
   local http_code=""
+  local db_status=""
 
   while [[ "$elapsed" -lt "$HEALTH_CHECK_TIMEOUT" ]]; do
     http_code="$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
       "http://${API_HOST}:${API_PORT}/health" 2>/dev/null || echo "000")"
 
-    if [[ "$http_code" == "200" ]]; then
-      log OK "API healthy (apos ${elapsed}s)"
-      return 0
+    if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
+      db_status="$(curl -fsS --max-time 5 "http://${API_HOST}:${API_PORT}/health" 2>/dev/null \
+        | jq -r '.checks.database' 2>/dev/null || echo "unknown")"
+      if [[ "$db_status" == "ok" ]]; then
+        log OK "API respondendo com database=ok (apos ${elapsed}s)"
+        return 0
+      fi
     fi
 
     sleep "$HEALTH_CHECK_INTERVAL"
@@ -385,7 +396,7 @@ aguardar_health() {
 validar_health_checks() {
   log INFO "Validando health checks..."
 
-  local response db_status fs_status openssl_status overall
+  local response db_status fs_status openssl_status overall setup_initialized
 
   response="$(curl -fsS --max-time 5 "http://${API_HOST}:${API_PORT}/health" 2>/dev/null)" \
     || die "Falha ao consultar /health"
@@ -395,12 +406,25 @@ validar_health_checks() {
   fs_status="$(echo "$response" | jq -r '.checks.ca_filesystem' 2>/dev/null || echo "unknown")"
   openssl_status="$(echo "$response" | jq -r '.checks.openssl' 2>/dev/null || echo "unknown")"
 
-  [[ "$overall" == "healthy" ]] || die "API status: ${overall} (esperado: healthy)"
   [[ "$db_status" == "ok" ]] || die "Database check: ${db_status}"
   [[ "$fs_status" == "ok" ]] || die "CA filesystem check: ${fs_status}"
   [[ "$openssl_status" == "ok" ]] || die "OpenSSL check: ${openssl_status}"
 
-  log OK "Health checks: database=ok, ca_filesystem=ok, openssl=ok"
+  setup_initialized="$(curl -fsS --max-time 5 \
+    "http://${API_HOST}:${API_PORT}/api/v1/setup/status" 2>/dev/null \
+    | jq -r '.initialized' 2>/dev/null || echo "unknown")"
+
+  if [[ "$overall" == "healthy" ]]; then
+    log OK "Health checks: database=ok, ca_filesystem=ok, openssl=ok"
+    if [[ "$setup_initialized" == "true" ]]; then
+      log OK "CA ja inicializada"
+    else
+      log WARN "Stack pronto — complete o wizard em http://${API_HOST}:${FRONTEND_PORT}"
+    fi
+    return 0
+  fi
+
+  die "API status: ${overall} (esperado: healthy com database/ca_filesystem/openssl ok)"
 }
 
 validar_containers() {
@@ -429,16 +453,27 @@ mostrar_status() {
 }
 
 mostrar_resumo() {
-  local server_ip
+  local server_ip setup_initialized
 
   server_ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
   [[ -z "$server_ip" ]] && server_ip="localhost"
+
+  setup_initialized="$(curl -fsS --max-time 5 \
+    "http://${API_HOST}:${API_PORT}/api/v1/setup/status" 2>/dev/null \
+    | jq -r '.initialized' 2>/dev/null || echo "unknown")"
 
   echo ""
   echo "================================================================"
   echo "  DEPLOY CONCLUIDO - xroad-ca-stack ${STACK_VERSION}"
   echo "================================================================"
   echo ""
+  if [[ "$setup_initialized" != "true" ]]; then
+    echo "  PROXIMO PASSO (obrigatorio na 1a execucao):"
+    echo "    1. Abra http://${server_ip}:${FRONTEND_PORT}"
+    echo "    2. Preencha o wizard (nome da organizacao / cliente)"
+    echo "    3. Faca login com a API_KEY do .env ou ${CREDS_FILE}"
+    echo ""
+  fi
   echo "  Endpoints (locais):"
   echo "    API:       http://${API_HOST}:${API_PORT}"
   echo "    Frontend:  http://${API_HOST}:${FRONTEND_PORT}"
@@ -463,6 +498,9 @@ mostrar_resumo() {
   else
     echo "  Credenciais: grep -E '^(API_KEY|DB_PASSWORD)=' ${ENV_FILE}"
   fi
+  echo ""
+  echo "  Nota: .env e obrigatorio (API_KEY + DB_PASSWORD). DN_* sao opcionais"
+  echo "        — use o wizard no frontend se deixar DN_* vazios."
   echo ""
   echo "  Log do deploy: ${LOG_FILE}"
   echo "================================================================"
