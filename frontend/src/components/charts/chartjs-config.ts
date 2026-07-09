@@ -1,0 +1,63 @@
+import { Chart, Tooltip } from 'chart.js';
+
+Chart.register(Tooltip);
+
+Chart.defaults.font.family = '"Inter", system-ui, sans-serif';
+Chart.defaults.font.weight = 500;
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.displayColors = true;
+Chart.defaults.plugins.tooltip.mode = 'nearest';
+Chart.defaults.plugins.tooltip.intersect = false;
+Chart.defaults.plugins.tooltip.position = 'nearest';
+Chart.defaults.plugins.tooltip.caretSize = 0;
+Chart.defaults.plugins.tooltip.caretPadding = 12;
+Chart.defaults.plugins.tooltip.cornerRadius = 8;
+Chart.defaults.plugins.tooltip.padding = 10;
+
+/** Brand-aligned palette (matches tailwind.config.js). */
+export const CHART_COLORS = {
+  brand: '#2E4A73',
+  brandDark: '#1B2340',
+  accent: '#1C9B72',
+  valid: '#22c55e',
+  revoked: '#ef4444',
+  slate: '#64748b',
+  text: '#9ca3af',
+  grid: '#f3f4f6',
+  tooltipBg: '#ffffff',
+  tooltipBorder: '#e5e7eb',
+  tooltipTitle: '#111827',
+  tooltipBody: '#6b7280',
+} as const;
+
+interface ChartArea {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+interface ColorStop {
+  stop: number;
+  color: string;
+}
+
+export const chartAreaGradient = (
+  ctx: CanvasRenderingContext2D | null,
+  chartArea: ChartArea | null,
+  colorStops: ColorStop[] | null,
+): CanvasGradient | string => {
+  if (!ctx || !chartArea || !colorStops?.length) return 'transparent';
+  const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
+  colorStops.forEach(({ stop, color }) => gradient.addColorStop(stop, color));
+  return gradient;
+};
+
+export const chartColors = {
+  textColor: CHART_COLORS.text,
+  gridColor: CHART_COLORS.grid,
+  tooltipTitleColor: CHART_COLORS.tooltipTitle,
+  tooltipBodyColor: CHART_COLORS.tooltipBody,
+  tooltipBgColor: CHART_COLORS.tooltipBg,
+  tooltipBorderColor: CHART_COLORS.tooltipBorder,
+};

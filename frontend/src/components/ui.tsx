@@ -19,11 +19,11 @@ type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outlin
 type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const variants: Record<ButtonVariant, string> = {
-  primary:     'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/60',
-  secondary:   'bg-gray-100 text-gray-900 hover:bg-gray-200 disabled:bg-gray-100/60',
-  destructive: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/60',
+  primary:     'bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:bg-brand-600/60',
+  secondary:   'bg-gray-100 text-gray-900 shadow-sm hover:bg-gray-200 disabled:bg-gray-100/60',
+  destructive: 'bg-red-600 text-white shadow-sm hover:bg-red-700 disabled:bg-red-600/60',
   ghost:       'bg-transparent text-gray-700 hover:bg-gray-100',
-  outline:     'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50',
+  outline:     'border border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 hover:border-gray-300',
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -45,8 +45,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-md font-medium',
-        'transition-colors disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-medium',
+        'transition-colors duration-150 disabled:cursor-not-allowed',
         variants[variant], sizes[size], className,
       )}
       {...props}
@@ -65,7 +65,7 @@ Button.displayName = 'Button';
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('rounded-lg border border-gray-200 bg-white shadow-sm', className)}
+      className={cn('rounded-xl border border-gray-100 bg-white shadow-card', className)}
       {...props}
     />
   );
@@ -77,7 +77,7 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('text-base font-semibold text-gray-900', className)} {...props} />
+    <h3 className={cn('text-base font-semibold tracking-tight text-gray-900', className)} {...props} />
   );
 }
 
@@ -92,7 +92,7 @@ export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivEleme
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('px-6 py-4 border-t border-gray-200 bg-gray-50/50 rounded-b-lg', className)}
+      className={cn('px-6 py-4 border-t border-gray-100 bg-gray-50/60 rounded-b-xl', className)}
       {...props}
     />
   );
@@ -108,8 +108,9 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       ref={ref}
       type={type}
       className={cn(
-        'flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm',
-        'placeholder:text-gray-400',
+        'flex h-10 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm',
+        'placeholder:text-gray-400 transition-colors',
+        'hover:border-gray-300',
         'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
@@ -129,7 +130,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     <select
       ref={ref}
       className={cn(
-        'flex h-10 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm',
+        'flex h-10 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm',
+        'transition-colors hover:border-gray-300',
         'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
@@ -149,8 +151,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     <textarea
       ref={ref}
       className={cn(
-        'flex min-h-[8rem] w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-mono',
-        'placeholder:text-gray-400',
+        'flex min-h-[8rem] w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-mono shadow-sm',
+        'placeholder:text-gray-400 transition-colors hover:border-gray-300',
         'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
@@ -184,7 +186,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium shadow-sm',
         badgeTones[tone], className,
       )}
       {...props}
@@ -199,7 +201,7 @@ export function Badge({
 /* -------------------------------------------------------------------------- */
 
 export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('animate-pulse rounded-md bg-gray-200', className)} {...props} />;
+  return <div className={cn('animate-pulse rounded-lg bg-gray-200/80', className)} {...props} />;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -215,7 +217,7 @@ export function Table({ className, ...props }: TableHTMLAttributes<HTMLTableElem
 }
 
 export function THead(props: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className="bg-gray-50 border-b border-gray-200" {...props} />;
+  return <thead className="border-b border-gray-100 bg-gray-50/80" {...props} />;
 }
 
 export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
@@ -281,7 +283,7 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-md rounded-lg bg-white shadow-xl border border-gray-200 animate-in"
+        className="w-full max-w-md rounded-xl border border-gray-100 bg-white shadow-xl animate-in"
       >
         <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
           <div className="min-w-0">

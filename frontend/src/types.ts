@@ -53,3 +53,28 @@ export interface ListParams {
   profile?: Profile;
   limit?: number;
 }
+
+export interface CaIdentity {
+  organization: string;
+  ca_common_name: string;
+  ocsp_common_name: string;
+  tsa_common_name: string;
+  initialized_at?: string | null;
+}
+
+export interface SetupStatus {
+  initialized: boolean;
+  identity: CaIdentity | null;
+}
+
+export interface SetupInitializeRequest {
+  organization: string;
+  ca_common_name?: string;
+  ocsp_common_name?: string;
+  tsa_common_name?: string;
+}
+
+export interface SetupInitializeResponse {
+  status: 'initialized';
+  identity: CaIdentity;
+}

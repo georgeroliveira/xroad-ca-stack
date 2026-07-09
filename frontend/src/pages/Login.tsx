@@ -35,10 +35,10 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-gray-50 to-brand-50 px-4 py-12">
+    <div className="flex min-h-full items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-600 shadow-lg">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 shadow-card">
             <Shield className="h-7 w-7 text-white" aria-hidden="true" />
           </div>
         </div>

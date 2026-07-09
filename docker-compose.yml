@@ -25,12 +25,13 @@ services:
     build: ./ca
     container_name: xroad-ca-core
     environment:
-      DN_CA_O: ${DN_CA_O:?DN_CA_O is required in .env}
-      DN_CA_CN: ${DN_CA_CN:?DN_CA_CN is required in .env}
-      DN_OCSP_O: ${DN_OCSP_O:?DN_OCSP_O is required in .env}
-      DN_OCSP_CN: ${DN_OCSP_CN:?DN_OCSP_CN is required in .env}
-      DN_TSA_O: ${DN_TSA_O:?DN_TSA_O is required in .env}
-      DN_TSA_CN: ${DN_TSA_CN:?DN_TSA_CN is required in .env}
+      # Optional: omit to bootstrap via the setup wizard in the admin UI.
+      DN_CA_O: ${DN_CA_O:-}
+      DN_CA_CN: ${DN_CA_CN:-}
+      DN_OCSP_O: ${DN_OCSP_O:-}
+      DN_OCSP_CN: ${DN_OCSP_CN:-}
+      DN_TSA_O: ${DN_TSA_O:-}
+      DN_TSA_CN: ${DN_TSA_CN:-}
       DB_HOST: ca-db
       DB_NAME: ca_db
       DB_USER: ca_user
@@ -52,7 +53,8 @@ services:
   # REST API (FastAPI + SQLModel + structlog).
   ca-api:
     build:
-      context: ./api
+      context: .
+      dockerfile: api/Dockerfile
       target: production
     container_name: xroad-ca-api
     environment:
@@ -97,8 +99,8 @@ services:
     build: ./ocsp
     container_name: xroad-ca-ocsp
     environment:
-      DN_OCSP_O: ${DN_OCSP_O:?DN_OCSP_O is required in .env}
-      DN_OCSP_CN: ${DN_OCSP_CN:?DN_OCSP_CN is required in .env}
+      DN_OCSP_O: ${DN_OCSP_O:-}
+      DN_OCSP_CN: ${DN_OCSP_CN:-}
       CA_HOST: ca
     volumes:
       # Read-only — OCSP only reads index.txt and the OCSP cert/key.
@@ -115,8 +117,8 @@ services:
     build: ./tsa
     container_name: xroad-ca-tsa
     environment:
-      DN_TSA_O: ${DN_TSA_O:?DN_TSA_O is required in .env}
-      DN_TSA_CN: ${DN_TSA_CN:?DN_TSA_CN is required in .env}
+      DN_TSA_O: ${DN_TSA_O:-}
+      DN_TSA_CN: ${DN_TSA_CN:-}
       CA_HOST: ca
     volumes:
       # Read-only — TSA only reads the TSA cert/key.

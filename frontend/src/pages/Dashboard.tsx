@@ -1,25 +1,22 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer,
-  Tooltip, XAxis, YAxis,
-} from 'recharts';
-import {
-  CheckCircle2, FileText, Layers, ShieldOff,
+  ArrowRight, CheckCircle2, FileText, Layers, Server, ShieldOff,
 } from 'lucide-react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
-  ProfileBadge, Skeleton, StatusBadge, Table, TBody, TD, TH, THead, TR,
+  ProfileBadge, Skeleton, StatusBadge, Table, TBody, TD, TH, THead, TR, Button,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { useSetup } from '@/contexts/SetupContext';
+import { getServiceUrls } from '@/lib/service-urls';
+import CaProfileChart from '@/components/charts/CaProfileChart';
+import CaStatusChart from '@/components/charts/CaStatusChart';
 import { formatDate, truncateMiddle } from '@/lib/utils';
 import type { CertificateSummary, Stats } from '@/types';
 import { toast } from 'sonner';
 
 const REFRESH_MS = 30_000;
-
-const STATUS_COLORS = ['#1C9B72', '#ef4444']; // accent green / red
-const PROFILE_COLORS = ['#1B2340', '#2E4A73']; // brand-600 / brand-500
 
 function StatCard({
   label, value, icon: Icon, accent, loading,
@@ -35,12 +32,12 @@ function StatCard({
       <CardContent className="pt-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-gray-500">{label}</p>
-            <div className="mt-1.5 text-3xl font-semibold text-gray-900">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{label}</p>
+            <div className="mt-1.5 text-3xl font-bold tracking-tight text-gray-900">
               {loading ? <Skeleton className="h-8 w-16" /> : value}
             </div>
           </div>
-          <div className={`rounded-lg p-3 ${accent}`}>
+          <div className={`rounded-xl p-3 shadow-sm ${accent}`}>
             <Icon className="h-5 w-5" />
           </div>
         </div>
@@ -54,6 +51,8 @@ export default function Dashboard() {
   const [recent, setRecent] = useState<CertificateSummary[] | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const { identity } = useSetup();
+  const urls = useMemo(() => getServiceUrls(), []);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -77,27 +76,42 @@ export default function Dashboard() {
     return () => window.clearInterval(id);
   }, [fetchAll]);
 
-  const profileData = stats ? [
-    { name: 'Auth', value: stats.auth_certificates },
-    { name: 'Sign', value: stats.sign_certificates },
-  ] : [];
-
-  const statusData = stats ? [
-    { name: 'Valid',   value: stats.valid_certificates },
-    { name: 'Revoked', value: stats.revoked_certificates },
-  ] : [];
-
-  const totalProfile = profileData.reduce((acc, d) => acc + d.value, 0);
-
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Dashboard</h1>
-        <p className="mt-1 text-sm text-gray-500">Overview of issued certificates and recent activity.</p>
+        <h1 className="page-title">Dashboard</h1>
+        <p className="page-subtitle">
+          {identity?.organization
+            ? `CA de desenvolvimento — ${identity.organization}`
+            : 'Visão geral dos certificados emitidos.'}
+        </p>
       </div>
 
+      <Card className="border-brand-200 bg-gradient-to-r from-brand-50/80 to-white">
+        <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-brand-100 p-2.5 shadow-sm">
+              <Server className="h-5 w-5 text-brand-700" />
+            </div>
+            <div>
+              <p className="font-medium text-gray-900">Configurar instância X-Road</p>
+              <p className="mt-0.5 text-sm text-gray-600">
+                URLs de OCSP/TSA, passo a passo e download da CA para o Central Server.
+              </p>
+              <p className="mt-1 font-mono text-xs text-gray-500">OCSP: {urls.ocsp}</p>
+            </div>
+          </div>
+          <Link to="/xroad">
+            <Button type="button">
+              Abrir guia X-Road
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+
       {/* Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total" value={stats?.total_certificates ?? 0}
           icon={FileText} accent="bg-gray-100 text-gray-700" loading={loading} />
         <StatCard label="Valid" value={stats?.valid_certificates ?? 0}
@@ -111,69 +125,24 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Charts */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Certificates by Profile</CardTitle>
-            <CardDescription>Auth vs. Sign certificates issued by this CA.</CardDescription>
+            <CardTitle>Certificados por perfil</CardTitle>
+            <CardDescription>Distribuição Auth vs Sign emitidos por esta CA.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              {loading ? (
-                <Skeleton className="h-full w-full" />
-              ) : totalProfile === 0 ? (
-                <EmptyChart label="No certificates issued yet." />
-              ) : (
-                <ResponsiveContainer>
-                  <BarChart data={profileData} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-                    <Tooltip cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
-                    <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                      {profileData.map((_, i) => (
-                        <Cell key={i} fill={PROFILE_COLORS[i % PROFILE_COLORS.length]} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
+          <CardContent className="pt-0">
+            <CaProfileChart stats={stats} loading={loading} />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Status Distribution</CardTitle>
-            <CardDescription>Valid vs. revoked across all profiles.</CardDescription>
+            <CardTitle>Status dos certificados</CardTitle>
+            <CardDescription>Válidos vs revogados em todos os perfis.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-64 w-full">
-              {loading ? (
-                <Skeleton className="h-full w-full" />
-              ) : (stats?.total_certificates ?? 0) === 0 ? (
-                <EmptyChart label="No certificates to chart yet." />
-              ) : (
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie
-                      data={statusData}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={50}
-                      outerRadius={80}
-                      paddingAngle={2}
-                    >
-                      {statusData.map((_, i) => (
-                        <Cell key={i} fill={STATUS_COLORS[i % STATUS_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              )}
-            </div>
+          <CardContent className="pt-0">
+            <CaStatusChart stats={stats} loading={loading} />
           </CardContent>
         </Card>
       </div>
@@ -181,8 +150,8 @@ export default function Dashboard() {
       {/* Recent activity */}
       <Card>
         <CardHeader>
-          <CardTitle>Recent Activity</CardTitle>
-          <CardDescription>Last 10 certificates issued.</CardDescription>
+          <CardTitle>Atividade recente</CardTitle>
+          <CardDescription>Últimos 10 certificados emitidos.</CardDescription>
         </CardHeader>
         <CardContent className="px-0 sm:px-0">
           {loading ? (
@@ -219,20 +188,15 @@ export default function Dashboard() {
               </TBody>
             </Table>
           ) : (
-            <p className="px-6 py-8 text-center text-sm text-gray-500">
-              No certificates yet.
-            </p>
+            <div className="px-6 py-8 text-center">
+              <p className="text-sm text-gray-500">Nenhum certificado emitido ainda.</p>
+              <Link to="/sign" className="mt-3 inline-block">
+                <Button type="button" variant="outline" size="sm">Assinar primeiro CSR</Button>
+              </Link>
+            </div>
           )}
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function EmptyChart({ label }: { label: string }) {
-  return (
-    <div className="flex h-full items-center justify-center text-sm text-gray-400">
-      {label}
     </div>
   );
 }

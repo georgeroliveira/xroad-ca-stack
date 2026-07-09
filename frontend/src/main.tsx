@@ -4,15 +4,21 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import App from './App';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { SetupProvider } from '@/contexts/SetupContext';
+import SetupGate from '@/components/SetupGate';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <App />
-        <Toaster position="top-right" richColors closeButton />
-      </AuthProvider>
+      <SetupProvider>
+        <SetupGate>
+          <AuthProvider>
+            <App />
+            <Toaster position="top-right" richColors closeButton />
+          </AuthProvider>
+        </SetupGate>
+      </SetupProvider>
     </BrowserRouter>
   </React.StrictMode>,
 );

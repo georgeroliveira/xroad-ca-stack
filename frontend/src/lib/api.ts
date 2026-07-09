@@ -1,6 +1,7 @@
 import type {
   CertificateDetail, HealthResponse, ListParams, ListResponse,
-  Profile, RevokeResponse, SignResponse, Stats,
+  Profile, RevokeResponse, SetupInitializeRequest, SetupInitializeResponse,
+  SetupStatus, SignResponse, Stats,
 } from '@/types';
 
 // Empty default => same-origin paths (resolved by the frontend nginx proxy
@@ -65,6 +66,15 @@ async function call<T>(path: string, opts: CallOpts = {}): Promise<T> {
 
 export const api = {
   health: () => call<HealthResponse>('/health', { noAuth: true }),
+
+  getSetupStatus: () => call<SetupStatus>('/api/v1/setup/status', { noAuth: true }),
+
+  initializeCa: (payload: SetupInitializeRequest) =>
+    call<SetupInitializeResponse>('/api/v1/setup/initialize', {
+      method: 'POST',
+      noAuth: true,
+      body: JSON.stringify(payload),
+    }),
 
   getStats: () => call<Stats>('/api/v1/stats'),
 

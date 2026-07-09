@@ -17,33 +17,12 @@ from .db import init_engine, run_migrations
 from .exceptions import register_exception_handlers
 from .logging_config import configure_logging, get_logger
 from .middleware import request_context_middleware, request_id_response_header
-from .routes import certificates, health, metrics, stats
+from .routes import certificates, health, metrics, setup, stats
 
 
 def _docs_urls(settings: Settings) -> tuple[str | None, str | None]:
     """Return (docs_url, redoc_url) — always available for internal admin use."""
     return "/docs", "/redoc"
-
-
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Startup/shutdown sequence.
-
-    On startup we open the engine and run any pending migrations. On
-    shutdown SQLAlchemy disposes of the connection pool automatically
-    when the engine is GC'd.
-    """
-    settings = get_settings()
-    log = get_logger("startup")
-    log.info("startup_begin", version=__version__, environment=settings.environment)
-    init_engine(settings)
-    applied = run_migrations()
-    log.info(
-        "startup_ready",
-        migrations_applied=applied,
-        log_level=settings.log_level,
-    )
-    yield
-    log.info("shutdown_complete")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -52,6 +31,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(cfg.log_level)
 
     docs_url, redoc_url = _docs_urls(cfg)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        """Startup/shutdown sequence.
+
+        Tests pass ``environment=test`` and inject an in-memory SQLite engine
+        via ``reset_engine_for_tests`` — skip Postgres migrations in that mode.
+        """
+        log = get_logger("startup")
+        log.info("startup_begin", version=__version__, environment=cfg.environment)
+        if cfg.environment != "test":
+            init_engine(cfg)
+            applied = run_migrations()
+            log.info(
+                "startup_ready",
+                migrations_applied=applied,
+                log_level=cfg.log_level,
+            )
+        else:
+            log.info("startup_ready", migrations_applied=[], log_level=cfg.log_level)
+        yield
+        log.info("shutdown_complete")
 
     application = FastAPI(
         title="X-Road CA API",
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Routes.
     application.include_router(health.router)
     application.include_router(metrics.router)
+    application.include_router(setup.router)
     application.include_router(stats.router)
     application.include_router(certificates.router)
 

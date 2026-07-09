@@ -6,6 +6,7 @@
 # --------------------------------------------------------------------- #
 
 # ===== Stage: builder ================================================
+# Build context is the repository root (see docker-compose.yml).
 FROM python:3.11-slim AS builder
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -18,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
-COPY pyproject.toml ./
+COPY api/pyproject.toml ./
 # We only want runtime deps in the production image — install them into a
 # dedicated prefix so we can copy a clean tree across to the next stage.
 RUN pip install --upgrade pip \
@@ -61,13 +62,15 @@ COPY --from=builder /install /usr/local
 WORKDIR /app
 
 # Application code.
-COPY --chown=app:app src/         ./src/
-COPY --chown=app:app migrations/  ./migrations/
+COPY --chown=app:app api/src/         ./src/
+COPY --chown=app:app api/migrations/  ./migrations/
 
-# CA-side helper scripts (sign / revoke). Live in /usr/local/bin so the
-# routes can call `python3 /usr/local/bin/sign.py …`.
-COPY --chown=app:app scripts/     /usr/local/bin/
-RUN chmod +x /usr/local/bin/sign.py /usr/local/bin/revoke.py
+# CA-side helper scripts (sign / revoke / bootstrap). Live in /usr/local/bin
+# so routes can shell out without depending on the shared volume layout.
+COPY --chown=app:app api/scripts/sign.py    /usr/local/bin/sign.py
+COPY --chown=app:app api/scripts/revoke.py  /usr/local/bin/revoke.py
+COPY --chown=app:app ca/init.sh             /usr/local/bin/ca-init.sh
+RUN chmod +x /usr/local/bin/sign.py /usr/local/bin/revoke.py /usr/local/bin/ca-init.sh
 
 USER app
 

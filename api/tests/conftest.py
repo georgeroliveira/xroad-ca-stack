@@ -55,6 +55,8 @@ def test_settings(tmp_path: Any) -> Settings:
     ca_dir = tmp_path / "ca"
     ca_dir.mkdir()
     (ca_dir / "CA.cnf").write_text("# fake CA.cnf for tests")
+    for sub in ("certs", "private", "newcerts", "crl", "csr"):
+        (ca_dir / sub).mkdir(exist_ok=True)
 
     return Settings(
         api_key=TEST_API_KEY,

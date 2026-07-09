@@ -95,6 +95,8 @@ max-complexity = 10
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# FastAPI fixture is named `app`; disable pytest-flask auto-hook on it.
+addopts = "-p no:flask"
 filterwarnings = [
     "ignore::DeprecationWarning:passlib.*",
     "ignore::DeprecationWarning:pydantic.*",
