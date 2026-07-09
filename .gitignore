@@ -41,3 +41,8 @@ test-*.crt
 test-*.csr
 test.csr
 san.cnf
+
+# Frontend TypeScript build cache (from `tsc -b`; source is vite.config.ts)
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
