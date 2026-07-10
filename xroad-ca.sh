@@ -1,6 +1,6 @@
 #!/bin/bash
 # xroad-ca.sh | georgeroliveira | MIT
-# Ubuntu 24.04 (x86_64) | X-Road Test CA Docker Stack | operacao
+# Ubuntu 24.04+ LTS (x86_64) | X-Road Test CA Docker Stack | operacao
 
 set -euo pipefail
 set -o errtrace
@@ -9,7 +9,9 @@ umask 027
 # ===== Constantes =====
 
 declare -r SCRIPT_VERSION="1.0.0"
-declare -r PROJECT_DIR="/opt/xroad-ca-stack"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+declare -r PROJECT_DIR="${SCRIPT_DIR}"
 declare -r ENV_FILE="${PROJECT_DIR}/.env"
 declare -r COMPOSE_FILE="${PROJECT_DIR}/docker-compose.yml"
 declare -r BACKUP_DIR="${PROJECT_DIR}/backups"

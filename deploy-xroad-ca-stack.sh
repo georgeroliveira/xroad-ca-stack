@@ -1,6 +1,6 @@
 #!/bin/bash
 # deploy-xroad-ca-stack.sh | georgeroliveira | MIT
-# Ubuntu 24.04 (x86_64) | X-Road Test CA Docker Stack | deploy
+# Ubuntu 24.04+ LTS (x86_64) | X-Road Test CA Docker Stack | deploy
 
 set -euo pipefail
 set -o errtrace
@@ -9,10 +9,10 @@ umask 027
 # ===== Constantes =====
 
 declare -r STACK_VERSION="1.0.0"
-declare -r UBUNTU_VERSION_REQUIRED="24.04"
-declare -r UBUNTU_CODENAME_REQUIRED="noble"
+declare -ra UBUNTU_SUPPORTED_VERSIONS=(24.04 26.04)
 
-declare -r PROJECT_DIR="/opt/xroad-ca-stack"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+declare -r PROJECT_DIR="${SCRIPT_DIR}"
 declare -r ENV_FILE="${PROJECT_DIR}/.env"
 declare -r ENV_EXAMPLE="${PROJECT_DIR}/.env.example"
 declare -r COMPOSE_FILE="${PROJECT_DIR}/docker-compose.yml"
@@ -92,10 +92,17 @@ validar_ubuntu() {
   source /etc/os-release 2>/dev/null || die "Não foi possível identificar o sistema operacional"
 
   [[ "${ID:-}" == "ubuntu" ]] || die "Sistema não suportado: ${ID:-desconhecido}"
-  [[ "${VERSION_ID:-}" == "$UBUNTU_VERSION_REQUIRED" ]] \
-    || die "Apenas Ubuntu ${UBUNTU_VERSION_REQUIRED}. Detectado: ${VERSION_ID:-desconhecido}"
-  [[ "${VERSION_CODENAME:-}" == "$UBUNTU_CODENAME_REQUIRED" ]] \
-    || die "Codename esperado: ${UBUNTU_CODENAME_REQUIRED}. Detectado: ${VERSION_CODENAME:-desconhecido}"
+
+  local v supported=false
+  for v in "${UBUNTU_SUPPORTED_VERSIONS[@]}"; do
+    if [[ "${VERSION_ID:-}" == "$v" ]]; then
+      supported=true
+      break
+    fi
+  done
+
+  [[ "$supported" == "true" ]] \
+    || die "Ubuntu ${VERSION_ID:-desconhecido} não suportado. Suportados: ${UBUNTU_SUPPORTED_VERSIONS[*]}"
 
   log OK "Ubuntu ${VERSION_ID} (${VERSION_CODENAME}) OK"
 }
@@ -162,7 +169,7 @@ check_project_dir() {
 
   cd "$PROJECT_DIR" || die "Não foi possível entrar em $PROJECT_DIR"
 
-  log OK "Estrutura do projeto OK"
+  log OK "Estrutura do projeto OK (${PROJECT_DIR})"
 }
 
 check_portas_disponiveis() {
