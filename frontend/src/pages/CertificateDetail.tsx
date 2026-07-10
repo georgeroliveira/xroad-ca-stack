@@ -6,13 +6,14 @@ import {
 import { toast } from 'sonner';
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
-  Dialog, ProfileBadge, Skeleton, StatusBadge,
+  Dialog, ProfileBadge, Skeleton, StatusBadge, Table, TBody, TD, TH, THead, TR,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { auditEventTone, formatAuditDetail } from '@/lib/audit';
 import {
   copyToClipboard, downloadBlob, formatDate, pemToDer,
 } from '@/lib/utils';
-import type { CertificateDetail as CertDetail } from '@/types';
+import type { AuditLogEntry, CertificateDetail as CertDetail } from '@/types';
 
 export default function CertificateDetail() {
   const { serial } = useParams<{ serial: string }>();
@@ -22,6 +23,8 @@ export default function CertificateDetail() {
   const [showRevoke, setShowRevoke] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [showPem, setShowPem] = useState(false);
+  const [auditEntries, setAuditEntries] = useState<AuditLogEntry[] | null>(null);
+  const [auditLoading, setAuditLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     if (!serial) return;
@@ -38,6 +41,21 @@ export default function CertificateDetail() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  const loadAudit = useCallback(async () => {
+    if (!serial) return;
+    setAuditLoading(true);
+    try {
+      const res = await api.listAuditLog({ serial, limit: 50 });
+      setAuditEntries(res.entries);
+    } catch {
+      setAuditEntries([]);
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [serial]);
+
+  useEffect(() => { loadAudit(); }, [loadAudit, cert?.status]);
+
   const onRevoke = async () => {
     if (!cert) return;
     setRevoking(true);
@@ -45,7 +63,8 @@ export default function CertificateDetail() {
       await api.revokeCertificate(cert.serial);
       toast.success('Certificate revoked');
       setShowRevoke(false);
-      refresh();
+      await refresh();
+      await loadAudit();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Revocation failed');
     } finally {
@@ -188,15 +207,45 @@ export default function CertificateDetail() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Audit Trail</CardTitle>
-          <CardDescription>
-            Per-certificate history will appear here once the audit-log API ships.
-          </CardDescription>
+          <CardTitle>Histórico de auditoria</CardTitle>
+          <CardDescription>Eventos registrados para este serial.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="rounded-md border border-dashed border-gray-200 bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
-            Audit log API endpoint coming soon.
-          </div>
+        <CardContent className="px-0 sm:px-0">
+          {auditLoading ? (
+            <div className="space-y-2 px-6">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : auditEntries && auditEntries.length > 0 ? (
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Data</TH>
+                  <TH>Evento</TH>
+                  <TH>Origem</TH>
+                  <TH>Detalhe</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {auditEntries.map((row) => (
+                  <TR key={row.id}>
+                    <TD className="whitespace-nowrap text-xs text-gray-500">
+                      {formatDate(row.timestamp)}
+                    </TD>
+                    <TD>
+                      <Badge tone={auditEventTone(row.event_type)}>{row.event_type}</Badge>
+                    </TD>
+                    <TD className="font-mono text-xs">{row.actor ?? '—'}</TD>
+                    <TD className="text-xs text-gray-600">{formatAuditDetail(row)}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          ) : (
+            <div className="px-6 py-6 text-center text-sm text-gray-500">
+              Nenhum evento de auditoria para este certificado.
+            </div>
+          )}
         </CardContent>
       </Card>
 

@@ -17,7 +17,7 @@ from .db import init_engine, run_migrations
 from .exceptions import register_exception_handlers
 from .logging_config import configure_logging, get_logger
 from .middleware import request_context_middleware, request_id_response_header
-from .routes import certificates, health, metrics, setup, stats
+from .routes import audit, certificates, health, metrics, setup, stats
 
 
 def _docs_urls(settings: Settings) -> tuple[str | None, str | None]:
@@ -78,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(metrics.router)
     application.include_router(setup.router)
     application.include_router(stats.router)
+    application.include_router(audit.router)
     application.include_router(certificates.router)
 
     return application

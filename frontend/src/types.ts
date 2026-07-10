@@ -78,3 +78,23 @@ export interface SetupInitializeResponse {
   status: 'initialized';
   identity: CaIdentity;
 }
+
+export interface AuditLogEntry {
+  id: number;
+  timestamp: string;
+  event_type: string;
+  serial: string | null;
+  actor: string | null;
+  details: Record<string, unknown> | null;
+}
+
+export interface AuditLogListResponse {
+  entries: AuditLogEntry[];
+  count: number;
+}
+
+export interface AuditLogParams {
+  event_type?: string;
+  serial?: string;
+  limit?: number;
+}

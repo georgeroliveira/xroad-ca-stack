@@ -1,4 +1,5 @@
 import type {
+  AuditLogListResponse, AuditLogParams,
   CertificateDetail, HealthResponse, ListParams, ListResponse,
   Profile, RevokeResponse, SetupInitializeRequest, SetupInitializeResponse,
   SetupStatus, SignResponse, Stats,
@@ -99,6 +100,15 @@ export const api = {
 
   revokeCertificate: (serial: string) =>
     call<RevokeResponse>(`/api/v1/revoke/${encodeURIComponent(serial)}`, { method: 'POST' }),
+
+  listAuditLog: (params: AuditLogParams = {}) => {
+    const sp = new URLSearchParams();
+    if (params.event_type) sp.set('event_type', params.event_type);
+    if (params.serial)    sp.set('serial', params.serial);
+    if (params.limit)       sp.set('limit', String(params.limit));
+    const qs = sp.toString();
+    return call<AuditLogListResponse>(`/api/v1/audit-log${qs ? `?${qs}` : ''}`);
+  },
 };
 
 export { API_BASE };

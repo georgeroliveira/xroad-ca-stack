@@ -6,6 +6,7 @@ public contract independently of the storage shape.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -72,3 +73,23 @@ class ErrorResponse(BaseModel):
 
     error: str
     details: str | None = None
+
+
+class AuditLogEntryResponse(BaseModel):
+    """One row from the audit_log table."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    timestamp: datetime
+    event_type: str
+    serial: str | None = None
+    actor: str | None = None
+    details: dict[str, Any] | None = None
+
+
+class AuditLogListResponse(BaseModel):
+    """Paginated audit trail."""
+
+    entries: list[AuditLogEntryResponse]
+    count: int
