@@ -11,8 +11,18 @@ umask 027
 declare -r STACK_VERSION="1.0.0"
 declare -ra UBUNTU_SUPPORTED_VERSIONS=(24.04 26.04)
 
+<<<<<<< HEAD
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 declare -r PROJECT_DIR="${SCRIPT_DIR}"
+=======
+# Diretório absoluto onde este script está localizado.
+# Isso evita dependência de um caminho fixo como /opt/xroad-ca-stack.
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+[[ -n "$SCRIPT_DIR" ]] || { echo "[ERRO] Não foi possível resolver o diretório do script" >&2; exit 1; }
+
+declare -r SCRIPT_DIR
+declare -r PROJECT_DIR="${XROAD_CA_PROJECT_DIR:-$SCRIPT_DIR}"
+>>>>>>> 83fa505 (ajuste no script de deploy da ca)
 declare -r ENV_FILE="${PROJECT_DIR}/.env"
 declare -r ENV_EXAMPLE="${PROJECT_DIR}/.env.example"
 declare -r COMPOSE_FILE="${PROJECT_DIR}/docker-compose.yml"
@@ -25,7 +35,7 @@ declare -r FRONTEND_PORT="3001"
 declare -r ACME_PORT="8887"
 declare -r NGINX_PORT="8899"
 
-declare -r MIN_RAM_MB=3500
+declare -r MIN_RAM_MB=1024
 declare -r MIN_DISK_MB=10240
 declare -r MIN_API_KEY_LENGTH=16
 
@@ -162,6 +172,9 @@ check_dependencies() {
 
 check_project_dir() {
   log INFO "Validando estrutura do projeto..."
+
+  log INFO "SCRIPT_DIR=${SCRIPT_DIR}"
+  log INFO "PROJECT_DIR=${PROJECT_DIR}"
 
   [[ -d "$PROJECT_DIR" ]] || die "Diretório não encontrado: $PROJECT_DIR"
   [[ -f "$COMPOSE_FILE" ]] || die "docker-compose.yml não encontrado em $PROJECT_DIR"
@@ -312,6 +325,14 @@ validar_env_file() {
 
 # ===== Operações Docker =====
 
+compose() {
+  docker compose \
+    --project-directory "$PROJECT_DIR" \
+    --env-file "$ENV_FILE" \
+    -f "$COMPOSE_FILE" \
+    "$@"
+}
+
 criar_network_monitoring() {
   log INFO "Verificando network ${MONITORING_NETWORK}..."
 
@@ -334,13 +355,13 @@ parar_stack_anterior() {
     return 0
   fi
 
-  if ! docker compose ps -q 2>/dev/null | grep -q .; then
+  if ! compose ps -q 2>/dev/null | grep -q .; then
     log OK "Nenhum stack anterior em execucao"
     return 0
   fi
 
   log INFO "Parando stack anterior..."
-  docker compose down >/dev/null 2>&1 || die "Falha ao parar stack anterior"
+  compose down >/dev/null 2>&1 || die "Falha ao parar stack anterior"
 
   log OK "Stack anterior parado"
 }
@@ -356,7 +377,7 @@ build_imagens() {
   local build_args=()
   [[ "$NO_CACHE" == "true" ]] && build_args+=("--no-cache")
 
-  docker compose build "${build_args[@]}" \
+  compose build "${build_args[@]}" \
     || die "Falha no build das imagens"
 
   log OK "Build concluido"
@@ -365,7 +386,7 @@ build_imagens() {
 subir_stack() {
   log INFO "Subindo stack..."
 
-  docker compose up -d \
+  compose up -d \
     || die "Falha ao subir stack"
 
   log OK "Stack iniciado"
@@ -439,9 +460,9 @@ validar_containers() {
 
   local total running unhealthy
 
-  total="$(docker compose ps -q | wc -l)"
-  running="$(docker compose ps --format json 2>/dev/null | jq -s '[.[] | select(.State == "running")] | length' 2>/dev/null || echo "0")"
-  unhealthy="$(docker compose ps --format json 2>/dev/null | jq -s '[.[] | select(.Health == "unhealthy")] | length' 2>/dev/null || echo "0")"
+  total="$(compose ps -q | wc -l)"
+  running="$(compose ps --format json 2>/dev/null | jq -s '[.[] | select(.State == "running")] | length' 2>/dev/null || echo "0")"
+  unhealthy="$(compose ps --format json 2>/dev/null | jq -s '[.[] | select(.Health == "unhealthy")] | length' 2>/dev/null || echo "0")"
 
   [[ "$total" -gt 0 ]] || die "Nenhum container em execucao"
   [[ "$running" -ge 8 ]] || die "Apenas ${running}/${total} containers em execucao"
@@ -455,7 +476,7 @@ validar_containers() {
 mostrar_status() {
   log INFO "Status dos containers:"
   echo ""
-  docker compose ps
+  compose ps
   echo ""
 }
 
@@ -493,7 +514,7 @@ mostrar_resumo() {
   echo "    API:       http://${server_ip}:${API_PORT}"
   echo ""
   echo "  Comandos uteis:"
-  echo "    docker compose ps              # status"
+  echo "    compose ps              # status"
   echo "    docker compose logs -f         # logs (todos)"
   echo "    docker compose logs -f ca-api  # logs (apenas API)"
   echo "    docker compose restart         # reiniciar"
