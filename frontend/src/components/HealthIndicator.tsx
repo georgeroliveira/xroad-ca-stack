@@ -35,7 +35,7 @@ export default function HealthIndicator() {
   const Icon = state === 'unhealthy' ? AlertCircle : CheckCircle2;
 
   return (
-    <div className="flex items-center gap-2 text-sm text-gray-600" title={label}>
+    <div className="flex items-center gap-2 text-sm text-brand-800/80 dark:text-brand-200/80" title={label}>
       <span className="relative flex h-2.5 w-2.5">
         {state === 'healthy' && (
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-50" />

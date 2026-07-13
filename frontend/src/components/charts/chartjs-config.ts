@@ -14,20 +14,20 @@ Chart.defaults.plugins.tooltip.caretPadding = 12;
 Chart.defaults.plugins.tooltip.cornerRadius = 8;
 Chart.defaults.plugins.tooltip.padding = 10;
 
-/** Brand-aligned palette (matches tailwind.config.js). */
+/** Premium palette aligned with tailwind brand/accent tokens. */
 export const CHART_COLORS = {
-  brand: '#2E4A73',
-  brandDark: '#1B2340',
-  accent: '#1C9B72',
-  valid: '#22c55e',
+  brand: '#4a7cbc',
+  brandDark: '#223c63',
+  accent: '#24c97a',
+  valid: '#24c97a',
   revoked: '#ef4444',
-  slate: '#64748b',
-  text: '#9ca3af',
-  grid: '#f3f4f6',
+  slate: '#6a9ad4',
+  text: '#8fb8e3',
+  grid: '#e8f1fa',
   tooltipBg: '#ffffff',
-  tooltipBorder: '#e5e7eb',
-  tooltipTitle: '#111827',
-  tooltipBody: '#6b7280',
+  tooltipBorder: '#dceaf7',
+  tooltipTitle: '#182a47',
+  tooltipBody: '#2d4f7f',
 } as const;
 
 interface ChartArea {

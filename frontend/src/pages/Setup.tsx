@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, ChevronDown, ChevronUp, Shield } from 'lucide-react';
+import { Building2, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input,
 } from '@/components/ui';
+import ThemeToggle from '@/components/ThemeToggle';
 import { api, ApiError } from '@/lib/api';
 import { useSetup } from '@/contexts/SetupContext';
 
@@ -64,12 +65,18 @@ export default function Setup() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-gradient-to-br from-gray-50 to-brand-50 px-4 py-12">
-      <div className="w-full max-w-lg">
-        <div className="mb-6 flex items-center justify-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-600 shadow-lg">
-            <Shield className="h-7 w-7 text-white" aria-hidden="true" />
+    <div className="relative flex min-h-full items-center justify-center overflow-hidden px-4 py-12">
+      <div className="absolute right-4 top-4 z-10">
+        <ThemeToggle label="always" />
+      </div>
+      <div className="pointer-events-none absolute -left-24 top-16 h-72 w-72 rounded-full bg-brand-300/25 blur-3xl dark:bg-brand-500/20" />
+      <div className="pointer-events-none absolute -right-16 bottom-8 h-64 w-64 rounded-full bg-accent-500/15 blur-3xl" />
+      <div className="relative w-full max-w-lg">
+        <div className="mb-6 flex flex-col items-center justify-center gap-3">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-gradient p-2 shadow-sidebar">
+            <img src="/ignitek-logo.png" alt="Ignitek" className="h-11 w-11 object-contain" />
           </div>
+          <p className="text-sm font-medium text-brand-800/80">Primeira configuração da CA</p>
         </div>
 
         <Card>

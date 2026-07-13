@@ -19,11 +19,11 @@ type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outlin
 type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const variants: Record<ButtonVariant, string> = {
-  primary:     'bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:bg-brand-600/60',
-  secondary:   'bg-gray-100 text-gray-900 shadow-sm hover:bg-gray-200 disabled:bg-gray-100/60',
+  primary:     'btn-brand disabled:opacity-60 disabled:hover:brightness-100 disabled:active:scale-100',
+  secondary:   'bg-brand-100 text-brand-900 shadow-sm hover:bg-brand-200 disabled:opacity-60',
   destructive: 'bg-red-600 text-white shadow-sm hover:bg-red-700 disabled:bg-red-600/60',
-  ghost:       'bg-transparent text-gray-700 hover:bg-gray-100',
-  outline:     'border border-gray-200 bg-white text-gray-700 shadow-sm hover:bg-gray-50 hover:border-gray-300',
+  ghost:       'bg-transparent text-brand-800 hover:bg-brand-50 dark:text-brand-100 dark:hover:bg-white/10',
+  outline:     'border border-brand-200/80 bg-white/80 text-brand-800 shadow-sm hover:border-brand-300 hover:bg-brand-50/80 dark:border-brand-600/50 dark:bg-brand-900/40 dark:text-brand-100 dark:hover:bg-brand-800/50',
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -65,7 +65,7 @@ Button.displayName = 'Button';
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('rounded-xl border border-gray-100 bg-white shadow-card', className)}
+      className={cn('surface-card', className)}
       {...props}
     />
   );
@@ -77,12 +77,12 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('text-base font-semibold tracking-tight text-gray-900', className)} {...props} />
+    <h3 className={cn('text-base font-semibold tracking-tight text-brand-950', className)} {...props} />
   );
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('mt-1 text-sm text-gray-500', className)} {...props} />;
+  return <p className={cn('mt-1 text-sm text-brand-800/65', className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -108,10 +108,12 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       ref={ref}
       type={type}
       className={cn(
-        'flex h-10 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm',
-        'placeholder:text-gray-400 transition-colors',
-        'hover:border-gray-300',
-        'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
+        'flex h-10 w-full rounded-lg border border-brand-200/80 bg-white/90 px-3 py-2 text-sm shadow-sm',
+        'placeholder:text-brand-400/70 transition-colors',
+        'hover:border-brand-300',
+        'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none',
+        'dark:border-brand-600/50 dark:bg-brand-900/50 dark:text-brand-50 dark:placeholder:text-brand-400/50',
+        'dark:hover:border-brand-500',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
@@ -174,7 +176,7 @@ const badgeTones: Record<BadgeTone, string> = {
   green:  'bg-green-100 text-green-700',
   red:    'bg-red-100 text-red-700',
   yellow: 'bg-yellow-100 text-yellow-800',
-  blue:   'bg-brand-100 text-brand-700',
+  blue:   'bg-brand-100 text-brand-800 ring-1 ring-brand-200/60',
 };
 
 export function Badge({
@@ -217,7 +219,7 @@ export function Table({ className, ...props }: TableHTMLAttributes<HTMLTableElem
 }
 
 export function THead(props: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className="border-b border-gray-100 bg-gray-50/80" {...props} />;
+  return <thead className="border-b border-brand-100 bg-brand-50/60 dark:border-brand-700 dark:bg-brand-900/50" {...props} />;
 }
 
 export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
@@ -225,7 +227,7 @@ export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
 }
 
 export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('hover:bg-gray-50 transition-colors', className)} {...props} />;
+  return <tr className={cn('hover:bg-brand-50/50 transition-colors dark:hover:bg-brand-800/30', className)} {...props} />;
 }
 
 export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
@@ -241,7 +243,7 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
 }
 
 export function TD({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('px-4 py-3 text-gray-700', className)} {...props} />;
+  return <td className={cn('px-4 py-3 text-brand-900 dark:text-brand-100', className)} {...props} />;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -276,7 +278,7 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-brand-950/40 px-4 py-6 dark:bg-black/60"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       role="dialog"
       aria-modal="true"
