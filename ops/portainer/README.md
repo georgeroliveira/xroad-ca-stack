@@ -12,34 +12,34 @@ cd /opt/.script-xroad/xroad-ca-stack/ops/portainer
 docker compose up -d
 ```
 
-Primeiro acesso: abra `https://127.0.0.1:9443` (ou use túnel SSH) e crie o
-usuário admin. Aceite o certificado autoassinado do Portainer.
+Se o compose já estava rodando com bind só em localhost, recrie:
 
-### Túnel SSH (recomendado)
+```bash
+docker compose up -d --force-recreate
+```
 
-A porta fica só em localhost por padrão:
+## Acesso pelo navegador
+
+```
+https://<IP-DA-VM>:9443
+```
+
+Aceite o certificado autoassinado do Portainer. No primeiro acesso, crie o
+usuário admin.
+
+Confirme que a porta **9443/tcp** está liberada no firewall / security group
+da VM (e, se possível, só para o seu IP).
+
+## Túnel SSH (alternativa mais restrita)
+
+Se preferir não expor a porta publicamente, volte o bind para
+`127.0.0.1:9443:9443` e use:
 
 ```bash
 ssh -L 9443:127.0.0.1:9443 user@IP-DA-VM
 ```
 
 No browser local: `https://localhost:9443`
-
-### Expor na rede (não recomendado sem firewall)
-
-Em `docker-compose.yml`, troque:
-
-```yaml
-- "127.0.0.1:9443:9443"
-```
-
-por:
-
-```yaml
-- "9443:9443"
-```
-
-e restrinja a origem no firewall da VM.
 
 ## Parar
 

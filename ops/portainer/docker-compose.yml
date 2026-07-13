@@ -12,9 +12,9 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - portainer_data:/data
     ports:
-      # Bind to localhost only — use SSH tunnel from your laptop.
-      # Change to "9443:9443" only if the host firewall restricts access.
-      - "127.0.0.1:9443:9443"
+      # HTTPS UI — accessible from the browser via https://<IP-DA-VM>:9443
+      # Prefer restricting source IPs on the VM firewall (ufw/security group).
+      - "9443:9443"
 
 volumes:
   portainer_data:
