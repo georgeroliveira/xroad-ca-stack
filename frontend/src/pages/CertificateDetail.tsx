@@ -1,80 +1,78 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, ChevronDown, Copy, Download, ShieldOff,
+  ChevronDown, Copy, Download, FileQuestion, ShieldOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
-  Dialog, ProfileBadge, Skeleton, StatusBadge, Table, TBody, TD, TH, THead, TR,
+  Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
+  Dialog, ProfileBadge, Skeleton, StatusBadge, Badge,
+  Table, TBody, TD, TH, THead, TR,
 } from '@/components/ui';
+import PageHeader from '@/components/PageHeader';
+import EmptyState from '@/components/EmptyState';
 import { api, ApiError } from '@/lib/api';
 import { auditEventTone, formatAuditDetail } from '@/lib/audit';
 import {
   copyToClipboard, downloadBlob, formatDate, pemToDer,
 } from '@/lib/utils';
-import type { AuditLogEntry, CertificateDetail as CertDetail } from '@/types';
 
 export default function CertificateDetail() {
   const { serial } = useParams<{ serial: string }>();
   const navigate = useNavigate();
-  const [cert, setCert] = useState<CertDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [showRevoke, setShowRevoke] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [showPem, setShowPem] = useState(false);
-  const [auditEntries, setAuditEntries] = useState<AuditLogEntry[] | null>(null);
-  const [auditLoading, setAuditLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
-    if (!serial) return;
-    setLoading(true);
-    try {
-      const c = await api.getCertificate(serial);
-      setCert(c);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Failed to load certificate');
-    } finally {
-      setLoading(false);
+  const certQuery = useQuery({
+    queryKey: ['certificate', serial],
+    queryFn: () => api.getCertificate(serial!),
+    enabled: !!serial,
+  });
+
+  const auditQuery = useQuery({
+    queryKey: ['audit-log', serial],
+    queryFn: () => api.listAuditLog({ serial: serial!, limit: 50 }),
+    enabled: !!serial,
+  });
+
+  useEffect(() => {
+    if (certQuery.error) {
+      toast.error(
+        certQuery.error instanceof ApiError
+          ? certQuery.error.message
+          : 'Falha ao carregar certificado',
+      );
     }
-  }, [serial]);
+  }, [certQuery.error]);
 
-  useEffect(() => { refresh(); }, [refresh]);
-
-  const loadAudit = useCallback(async () => {
-    if (!serial) return;
-    setAuditLoading(true);
-    try {
-      const res = await api.listAuditLog({ serial, limit: 50 });
-      setAuditEntries(res.entries);
-    } catch {
-      setAuditEntries([]);
-    } finally {
-      setAuditLoading(false);
-    }
-  }, [serial]);
-
-  useEffect(() => { loadAudit(); }, [loadAudit, cert?.status]);
+  const cert = certQuery.data ?? null;
+  const loading = certQuery.isLoading;
+  const auditEntries = auditQuery.data?.entries ?? null;
+  const auditLoading = auditQuery.isLoading;
 
   const onRevoke = async () => {
     if (!cert) return;
     setRevoking(true);
     try {
       await api.revokeCertificate(cert.serial);
-      toast.success('Certificate revoked');
+      toast.success('Certificado revogado');
       setShowRevoke(false);
-      await refresh();
-      await loadAudit();
+      await queryClient.invalidateQueries({ queryKey: ['certificate', serial] });
+      await queryClient.invalidateQueries({ queryKey: ['audit-log', serial] });
+      await queryClient.invalidateQueries({ queryKey: ['certificates'] });
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Revocation failed');
+      toast.error(err instanceof ApiError ? err.message : 'Falha na revogação');
     } finally {
       setRevoking(false);
     }
   };
 
-  const onCopySerial = async () => {
-    if (cert && await copyToClipboard(cert.serial)) toast.success('Serial copied');
-  };
+  const onCopySerial = useCallback(async () => {
+    if (cert && await copyToClipboard(cert.serial)) toast.success('Serial copiado');
+  }, [cert]);
 
   const onDownloadPem = () => {
     if (!cert?.certificate) return;
@@ -87,22 +85,57 @@ export default function CertificateDetail() {
       const der = pemToDer(cert.certificate);
       downloadBlob(der, `cert-${cert.serial}.der`, 'application/pkix-cert');
     } catch {
-      toast.error('Could not convert PEM to DER');
+      toast.error('Não foi possível converter PEM para DER');
     }
   };
 
-  if (loading) return <DetailSkeleton onBack={() => navigate(-1)} />;
+  if (loading) {
+    return (
+      <div>
+        <PageHeader
+          title="Detalhe do certificado"
+          breadcrumb={(
+            <Link to="/certificates" className="hover:text-primary">Certificados</Link>
+          )}
+        />
+        <Card>
+          <CardContent className="space-y-3 pt-5">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-4 w-1/4" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (!cert) {
     return (
-      <div className="space-y-4">
-        <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </Button>
+      <div>
+        <PageHeader
+          title="Certificado não encontrado"
+          breadcrumb={(
+            <Link to="/certificates" className="hover:text-primary">Certificados</Link>
+          )}
+          actions={(
+            <Button variant="outline" size="sm" onClick={() => navigate('/certificates')}>
+              Voltar à lista
+            </Button>
+          )}
+        />
         <Card>
-          <CardContent className="py-12 text-center text-sm text-gray-500">
-            Certificate not found.
+          <CardContent>
+            <EmptyState
+              icon={FileQuestion}
+              title="Certificado não encontrado"
+              description="O serial informado não existe ou não pôde ser carregado."
+              compact
+              action={(
+                <Button type="button" variant="outline" onClick={() => navigate('/certificates')}>
+                  Ver certificados
+                </Button>
+              )}
+            />
           </CardContent>
         </Card>
       </div>
@@ -110,67 +143,76 @@ export default function CertificateDetail() {
   }
 
   return (
-    <div className="space-y-6">
-      <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
+    <div>
+      <PageHeader
+        title={cert.subject}
+        description={`Serial ${cert.serial}`}
+        breadcrumb={(
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Link to="/certificates" className="hover:text-primary">Certificados</Link>
+            <span className="text-subtle">/</span>
+            <span className="font-mono text-xs">{cert.serial}</span>
+          </span>
+        )}
+        actions={(
+          <div className="flex flex-wrap gap-2">
+            {cert.certificate && (
+              <>
+                <Button variant="outline" onClick={onDownloadPem}>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  PEM
+                </Button>
+                <Button variant="outline" onClick={onDownloadDer}>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  DER
+                </Button>
+              </>
+            )}
+            {cert.status === 'valid' && (
+              <Button variant="destructive" onClick={() => setShowRevoke(true)}>
+                <ShieldOff className="h-4 w-4" aria-hidden="true" />
+                Revogar
+              </Button>
+            )}
+          </div>
+        )}
+      />
 
-      <Card>
+      <Card className="mb-6">
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-xs text-gray-500">
+              <div className="flex items-center gap-2 text-xs text-muted">
                 <span>Serial</span>
-                <code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-800">
+                <code className="rounded-lg bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-primary dark:bg-gray-900/40">
                   {cert.serial}
                 </code>
                 <button
+                  type="button"
                   onClick={onCopySerial}
-                  className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                  aria-label="Copy serial"
+                  className="rounded p-1 text-subtle hover:bg-gray-100 hover:text-secondary dark:hover:bg-gray-700"
+                  aria-label="Copiar serial"
                 >
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <CardTitle className="mt-2 break-all">{cert.subject}</CardTitle>
               <div className="mt-2 flex items-center gap-2">
                 <StatusBadge status={cert.status} />
                 <ProfileBadge profile={cert.profile} />
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {cert.certificate && (
-                <>
-                  <Button variant="outline" onClick={onDownloadPem}>
-                    <Download className="h-4 w-4" />
-                    PEM
-                  </Button>
-                  <Button variant="outline" onClick={onDownloadDer}>
-                    <Download className="h-4 w-4" />
-                    DER
-                  </Button>
-                </>
-              )}
-              {cert.status === 'valid' && (
-                <Button variant="destructive" onClick={() => setShowRevoke(true)}>
-                  <ShieldOff className="h-4 w-4" />
-                  Revoke
-                </Button>
-              )}
-            </div>
           </div>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <Field label="Profile">
-              <Badge tone={cert.profile === 'auth' ? 'blue' : 'gray'}>{cert.profile}</Badge>
+            <Field label="Perfil">
+              <ProfileBadge profile={cert.profile} />
             </Field>
             <Field label="Status"><StatusBadge status={cert.status} /></Field>
-            <Field label="Issued at">{formatDate(cert.issued_at)}</Field>
-            <Field label="Revoked at">{cert.revoked_at ? formatDate(cert.revoked_at) : '—'}</Field>
-            <Field label="Not before">{formatDate(cert.not_before)}</Field>
-            <Field label="Not after">{formatDate(cert.not_after)}</Field>
+            <Field label="Emitido em">{formatDate(cert.issued_at)}</Field>
+            <Field label="Revogado em">{cert.revoked_at ? formatDate(cert.revoked_at) : '—'}</Field>
+            <Field label="Válido de">{formatDate(cert.not_before)}</Field>
+            <Field label="Válido até">{formatDate(cert.not_after)}</Field>
             <Field label="Subject" full>
               <span className="break-all">{cert.subject}</span>
             </Field>
@@ -179,25 +221,27 @@ export default function CertificateDetail() {
       </Card>
 
       {cert.certificate && (
-        <Card>
+        <Card className="mb-6">
           <CardHeader>
             <button
+              type="button"
               onClick={() => setShowPem((v) => !v)}
               className="flex w-full items-center justify-between gap-2 text-left"
               aria-expanded={showPem}
             >
               <div>
-                <CardTitle>Certificate PEM</CardTitle>
-                <CardDescription>The raw PEM-encoded certificate.</CardDescription>
+                <CardTitle>Certificado PEM</CardTitle>
+                <CardDescription>Certificado bruto codificado em PEM.</CardDescription>
               </div>
               <ChevronDown
-                className={`h-5 w-5 shrink-0 text-gray-400 transition-transform ${showPem ? 'rotate-180' : ''}`}
+                className={`h-5 w-5 shrink-0 text-muted transition-transform ${showPem ? 'rotate-180' : ''}`}
+                aria-hidden="true"
               />
             </button>
           </CardHeader>
           {showPem && (
             <CardContent>
-              <pre className="max-h-80 overflow-auto rounded-md bg-gray-50 p-3 font-mono text-xs text-gray-800 scrollbar-thin">
+              <pre className="max-h-80 overflow-auto rounded-lg bg-gray-900 p-3 font-mono text-xs text-gray-100 scrollbar-thin dark:bg-black/50">
                 {cert.certificate}
               </pre>
             </CardContent>
@@ -210,9 +254,9 @@ export default function CertificateDetail() {
           <CardTitle>Histórico de auditoria</CardTitle>
           <CardDescription>Eventos registrados para este serial.</CardDescription>
         </CardHeader>
-        <CardContent className="px-0 sm:px-0">
+        <CardContent className="px-0 pb-3 pt-0 sm:px-0">
           {auditLoading ? (
-            <div className="space-y-2 px-6">
+            <div className="space-y-2 px-5 py-4">
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
@@ -229,45 +273,53 @@ export default function CertificateDetail() {
               <TBody>
                 {auditEntries.map((row) => (
                   <TR key={row.id}>
-                    <TD className="whitespace-nowrap text-xs text-gray-500">
+                    <TD className="whitespace-nowrap text-xs text-muted">
                       {formatDate(row.timestamp)}
                     </TD>
                     <TD>
                       <Badge tone={auditEventTone(row.event_type)}>{row.event_type}</Badge>
                     </TD>
                     <TD className="font-mono text-xs">{row.actor ?? '—'}</TD>
-                    <TD className="text-xs text-gray-600">{formatAuditDetail(row)}</TD>
+                    <TD className="text-xs text-secondary">{formatAuditDetail(row)}</TD>
                   </TR>
                 ))}
               </TBody>
             </Table>
           ) : (
-            <div className="px-6 py-6 text-center text-sm text-gray-500">
-              Nenhum evento de auditoria para este certificado.
-            </div>
+            <EmptyState
+              title="Nenhum evento de auditoria"
+              description="Não há eventos registrados para este certificado."
+              compact
+            />
           )}
         </CardContent>
       </Card>
 
       <Dialog
         open={showRevoke}
-        onClose={() => !revoking && setShowRevoke(false)}
-        title="Revoke this certificate?"
-        description="The certificate will be added to the next CRL. This action cannot be undone."
-        footer={
+        onClose={() => { if (!revoking) setShowRevoke(false); }}
+        title="Revogar este certificado?"
+        description="O certificado será incluído na próxima CRL. Esta ação não pode ser desfeita."
+        footer={(
           <>
             <Button variant="outline" onClick={() => setShowRevoke(false)} disabled={revoking}>
-              Cancel
+              Cancelar
             </Button>
             <Button variant="destructive" onClick={onRevoke} loading={revoking}>
-              Revoke
+              Revogar
             </Button>
           </>
-        }
+        )}
       >
         <div className="space-y-1.5 text-sm">
-          <div><span className="text-gray-500">Serial:</span> <span className="font-mono">{cert.serial}</span></div>
-          <div><span className="text-gray-500">Subject:</span> {cert.subject}</div>
+          <div>
+            <span className="text-muted">Serial:</span>{' '}
+            <span className="font-mono text-primary">{cert.serial}</span>
+          </div>
+          <div>
+            <span className="text-muted">Subject:</span>{' '}
+            <span className="text-secondary">{cert.subject}</span>
+          </div>
         </div>
       </Dialog>
     </div>
@@ -277,26 +329,8 @@ export default function CertificateDetail() {
 function Field({ label, full, children }: { label: string; full?: boolean; children: ReactNode }) {
   return (
     <div className={full ? 'sm:col-span-2' : ''}>
-      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</dt>
-      <dd className="mt-1 text-sm text-gray-900">{children}</dd>
-    </div>
-  );
-}
-
-function DetailSkeleton({ onBack }: { onBack(): void }) {
-  return (
-    <div className="space-y-6">
-      <Button variant="outline" size="sm" onClick={onBack}>
-        <ArrowLeft className="h-4 w-4" />
-        Back
-      </Button>
-      <Card>
-        <CardContent className="space-y-3 pt-6">
-          <Skeleton className="h-6 w-1/2" />
-          <Skeleton className="h-4 w-1/3" />
-          <Skeleton className="h-4 w-1/4" />
-        </CardContent>
-      </Card>
+      <dt className="section-label">{label}</dt>
+      <dd className="mt-1 text-sm text-primary">{children}</dd>
     </div>
   );
 }

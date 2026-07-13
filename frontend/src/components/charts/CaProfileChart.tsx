@@ -33,7 +33,7 @@ export default function CaProfileChart({ stats, loading }: CaProfileChartProps) 
 
   if (total === 0) {
     return (
-      <div className="flex h-[220px] items-center justify-center text-sm text-gray-400">
+      <div className="flex h-[220px] items-center justify-center text-sm text-muted">
         Nenhum certificado emitido ainda.
       </div>
     );

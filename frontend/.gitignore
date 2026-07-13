@@ -3,6 +3,7 @@ dist
 dist-ssr
 *.local
 .vite
+scripts/visual-out
 
 # Editor
 .vscode/*

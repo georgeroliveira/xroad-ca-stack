@@ -65,7 +65,7 @@ export default function DoughnutChart({
             const button = document.createElement('button');
             button.type = 'button';
             button.className =
-              'inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-gray-500 shadow-sm';
+              'inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs text-muted shadow-sm dark:bg-gray-800';
             button.style.opacity = item.hidden ? '0.35' : '1';
             button.onclick = () => {
               c.toggleDataVisibility(item.index!);

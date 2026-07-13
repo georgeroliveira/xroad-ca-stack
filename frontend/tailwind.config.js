@@ -1,9 +1,17 @@
 /** @type {import('tailwindcss').Config} */
+/**
+ * Design tokens adapted from Cruip Mosaic (TW4 @theme → TW3 extend).
+ * Violet brand → blue (Água / X-Road). Semantic: green=Madeira, yellow=Terra,
+ * red=Fogo, gray=Metal, sky=info.
+ */
 export default {
   darkMode: 'class',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      screens: {
+        xs: '480px',
+      },
       fontFamily: {
         sans: [
           'Inter',
@@ -14,22 +22,124 @@ export default {
           'Roboto',
           'sans-serif',
         ],
+        inter: [
+          'Inter',
+          'ui-sans-serif',
+          'system-ui',
+          'sans-serif',
+        ],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
+      fontSize: {
+        xs: ['0.75rem', { lineHeight: '1.5' }],
+        sm: ['0.875rem', { lineHeight: '1.5715' }],
+        base: ['1rem', { lineHeight: '1.5', letterSpacing: '-0.01em' }],
+        lg: ['1.125rem', { lineHeight: '1.5', letterSpacing: '-0.01em' }],
+        xl: ['1.25rem', { lineHeight: '1.5', letterSpacing: '-0.01em' }],
+        '2xl': ['1.5rem', { lineHeight: '1.33', letterSpacing: '-0.01em' }],
+        '3xl': ['1.88rem', { lineHeight: '1.33', letterSpacing: '-0.01em' }],
+        '4xl': ['2.25rem', { lineHeight: '1.25', letterSpacing: '-0.02em' }],
+      },
+      maxWidth: {
+        '8xl': '96rem',
+      },
       colors: {
-        /* Neutral shell — Linear / Vercel inspired */
+        /* Mosaic gray — Metal */
+        gray: {
+          50:  '#f9fafb',
+          100: '#f3f4f6',
+          200: '#e5e7eb',
+          300: '#d1d5db',
+          400: '#9ca3af',
+          500: '#6b7280',
+          600: '#4b5563',
+          700: '#374151',
+          800: '#1f2937',
+          900: '#111827',
+          950: '#030712',
+        },
+        /* Água — identity / X-Road (Mosaic violet remapped to blue) */
+        blue: {
+          50:  '#eff6ff',
+          100: '#dbeafe',
+          200: '#bfdbfe',
+          300: '#93c5fd',
+          400: '#60a5fa',
+          500: '#3b82f6',
+          600: '#2563eb',
+          700: '#1d4ed8',
+          800: '#1e40af',
+          900: '#1e3a8a',
+          950: '#172554',
+        },
+        sky: {
+          50:  '#e3f3ff',
+          100: '#d1ecff',
+          200: '#b2e0ff',
+          300: '#8ecdff',
+          400: '#67bfff',
+          500: '#42b0ff',
+          600: '#3193da',
+          700: '#2478b5',
+          800: '#1a5c8c',
+          900: '#124d79',
+          950: '#0b324f',
+        },
+        /* Madeira */
+        green: {
+          50:  '#d2ffe2',
+          100: '#b1f5cb',
+          200: '#8aebb0',
+          300: '#5fdc8c',
+          400: '#3ec972',
+          500: '#2eb55f',
+          600: '#239f52',
+          700: '#1b8444',
+          800: '#146937',
+          900: '#0f5429',
+          950: '#0a3f1e',
+        },
+        /* Terra */
+        yellow: {
+          50:  '#fff2c9',
+          100: '#ffe9a3',
+          200: '#ffdc6e',
+          300: '#f8ce4a',
+          400: '#f0bb33',
+          500: '#d9a322',
+          600: '#b88718',
+          700: '#916c12',
+          800: '#6b500e',
+          900: '#4f3d0e',
+          950: '#342809',
+        },
+        /* Fogo */
+        red: {
+          50:  '#ffe8e8',
+          100: '#ffd1d1',
+          200: '#ffb0b0',
+          300: '#ff8585',
+          400: '#ff5656',
+          500: '#f03a3a',
+          600: '#d12828',
+          700: '#b01f1f',
+          800: '#941818',
+          900: '#7a1212',
+          950: '#600f0f',
+        },
+        /* Aliases — migrate gradually from brand/accent */
         brand: {
-          50:  '#fafafa',
-          100: '#f4f4f5',
-          200: '#e4e4e7',
-          300: '#d4d4d8',
-          400: '#a1a1aa',
-          500: '#71717a',
-          600: '#52525b',
-          700: '#3f3f46',
-          800: '#27272a',
-          900: '#18181b',
-          950: '#09090b',
+          50:  '#f9fafb',
+          100: '#f3f4f6',
+          200: '#e5e7eb',
+          300: '#d1d5db',
+          400: '#9ca3af',
+          500: '#6b7280',
+          600: '#4b5563',
+          700: '#374151',
+          800: '#1f2937',
+          900: '#111827',
+          950: '#030712',
         },
         accent: {
           50:  '#eff6ff',
@@ -41,8 +151,10 @@ export default {
         },
       },
       boxShadow: {
-        card: '0 0 0 1px rgb(0 0 0 / 0.03), 0 1px 2px rgb(0 0 0 / 0.04)',
-        'card-hover': '0 0 0 1px rgb(0 0 0 / 0.04), 0 4px 12px rgb(0 0 0 / 0.06)',
+        xs: '0 1px 1px 0 rgb(0 0 0 / 0.05), 0 1px 2px 0 rgb(0 0 0 / 0.02)',
+        sm: '0 1px 1px 0 rgb(0 0 0 / 0.05), 0 1px 2px 0 rgb(0 0 0 / 0.02)',
+        card: '0 1px 1px 0 rgb(0 0 0 / 0.05), 0 1px 2px 0 rgb(0 0 0 / 0.02)',
+        'card-hover': '0 1px 3px 0 rgb(0 0 0 / 0.08), 0 4px 12px 0 rgb(0 0 0 / 0.06)',
       },
     },
   },

@@ -5,61 +5,117 @@
 @layer base {
   html, body, #root { height: 100%; }
   body {
-    @apply bg-brand-50 text-brand-950 antialiased font-sans;
-    @apply dark:bg-brand-950 dark:text-brand-50;
+    @apply bg-gray-100 font-inter text-sm text-gray-600 antialiased;
+    @apply dark:bg-gray-900 dark:text-gray-400;
   }
   *:focus-visible {
-    @apply outline-none ring-2 ring-accent-500/50 ring-offset-2 ring-offset-white;
-    @apply dark:ring-accent-400/40 dark:ring-offset-brand-950;
+    @apply outline-none ring-2 ring-blue-500/40 ring-offset-2 ring-offset-white;
+    @apply dark:ring-blue-400/40 dark:ring-offset-gray-900;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 @layer components {
+  /* —— Typography —— */
   .page-title {
-    @apply text-2xl font-semibold tracking-tight text-brand-950 md:text-3xl;
-    @apply dark:text-brand-50;
+    @apply text-2xl font-bold text-gray-800 md:text-3xl dark:text-gray-100;
   }
   .page-subtitle {
-    @apply mt-1 text-sm text-brand-500 dark:text-brand-400;
+    @apply mt-1 text-sm text-gray-500 dark:text-gray-400;
+  }
+  .section-label {
+    @apply text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500;
   }
 
+  /* —— Semantic text —— */
+  .text-primary { @apply text-gray-800 dark:text-gray-100; }
+  .text-secondary { @apply text-gray-600 dark:text-gray-300; }
+  .text-muted { @apply text-gray-500 dark:text-gray-400; }
+  .text-subtle { @apply text-gray-400 dark:text-gray-500; }
+
+  /* —— Surfaces (Mosaic card chrome) —— */
+  .surface-base {
+    @apply bg-gray-100 dark:bg-gray-900;
+  }
+  .surface-elevated {
+    @apply rounded-xl bg-white shadow-xs dark:bg-gray-800;
+  }
+  .surface-muted {
+    @apply rounded-xl bg-gray-50 dark:bg-gray-700/50;
+  }
+  .surface-interactive {
+    @apply rounded-xl bg-white shadow-xs transition-shadow hover:shadow-card-hover;
+    @apply dark:bg-gray-800 dark:hover:bg-gray-800/90;
+  }
   .surface-card {
-    @apply rounded-lg border border-brand-200 bg-white shadow-card;
-    @apply dark:border-brand-800 dark:bg-brand-900 dark:shadow-none;
+    @apply rounded-xl bg-white shadow-xs dark:bg-gray-800;
   }
-
   .surface-card-premium {
-    @apply rounded-lg border border-brand-200 bg-white shadow-card;
-    @apply dark:border-brand-800 dark:bg-brand-900;
+    @apply rounded-xl bg-white shadow-xs dark:bg-gray-800;
   }
 
+  .border-subtle {
+    @apply border-gray-200 dark:border-gray-700/60;
+  }
+  .border-strong {
+    @apply border-gray-300 dark:border-gray-600;
+  }
+
+  /* —— Actions —— */
+  .action-primary {
+    @apply bg-gray-900 text-gray-100 hover:bg-gray-800;
+    @apply dark:bg-gray-100 dark:text-gray-800 dark:hover:bg-white;
+  }
+  .action-secondary {
+    @apply border border-gray-200 bg-white text-gray-800 hover:border-gray-300;
+    @apply dark:border-gray-700/60 dark:bg-gray-800 dark:text-gray-300 dark:hover:border-gray-600;
+  }
   .btn-brand {
-    @apply bg-brand-950 text-white transition-colors duration-150;
-    @apply hover:bg-brand-800 active:scale-[0.98];
-    @apply dark:bg-brand-50 dark:text-brand-950 dark:hover:bg-white;
+    @apply action-primary transition-colors duration-150 active:scale-[0.98];
   }
 
+  /* —— Status (Feng Shui semantic) —— */
+  .status-success {
+    @apply bg-green-500/20 text-green-700 dark:text-green-400;
+  }
+  .status-warning {
+    @apply bg-yellow-500/20 text-yellow-700 dark:text-yellow-400;
+  }
+  .status-danger {
+    @apply bg-red-500/20 text-red-700 dark:text-red-400;
+  }
+  .status-info {
+    @apply bg-sky-500/20 text-sky-700 dark:text-sky-400;
+  }
+
+  /* —— Nav (Água wash, not violet) —— */
   .nav-active-light {
-    @apply bg-brand-100 text-brand-950;
+    @apply rounded-lg bg-gradient-to-r from-blue-500/[0.12] to-blue-500/[0.04] text-gray-800;
   }
   .nav-idle-light {
-    @apply text-brand-600 hover:bg-brand-100 hover:text-brand-950;
+    @apply rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-800;
   }
-
   .nav-active-dark {
-    @apply bg-brand-800 text-brand-50;
+    @apply rounded-lg bg-gradient-to-r from-blue-500/[0.24] to-blue-500/[0.04] text-gray-100;
   }
   .nav-idle-dark {
-    @apply text-brand-400 hover:bg-brand-900 hover:text-brand-50;
+    @apply rounded-lg text-gray-400 hover:bg-gray-700/50 hover:text-gray-100;
   }
 }
 
 @layer components {
   .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    @apply rounded bg-brand-200 dark:bg-brand-700;
+    @apply rounded bg-gray-300 dark:bg-gray-600;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    @apply bg-brand-300 dark:bg-brand-600;
+    @apply bg-gray-400 dark:bg-gray-500;
   }
 }

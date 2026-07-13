@@ -6,6 +6,8 @@ import {
 import {
   Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from '@/components/ui';
+import PageHeader from '@/components/PageHeader';
+import IconContainer from '@/components/IconContainer';
 import CopyField from '@/components/CopyField';
 import { useSetup } from '@/contexts/SetupContext';
 import { getServiceUrls } from '@/lib/service-urls';
@@ -57,32 +59,34 @@ export default function XRoadGuide() {
   const urls = useMemo(() => getServiceUrls(), []);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Integração X-Road</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          URLs e passos para configurar esta CA de desenvolvimento no Central Server e Security Server.
-        </p>
-        {identity?.organization && (
-          <p className="mt-2 text-sm text-brand-700">
-            CA: <span className="font-medium">{identity.organization}</span>
-            {identity.ca_common_name && (
-              <span className="text-gray-500"> — {identity.ca_common_name}</span>
-            )}
-          </p>
-        )}
-      </div>
+    <div>
+      <PageHeader
+        title="Integração X-Road"
+        description="URLs e passos para configurar esta CA de desenvolvimento no Central Server e Security Server."
+      />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="border-brand-200 bg-brand-50/30">
+      {identity?.organization && (
+        <p className="mb-6 text-sm text-sky-700 dark:text-sky-400">
+          CA: <span className="font-medium text-primary">{identity.organization}</span>
+          {identity.ca_common_name && (
+            <span className="text-muted"> — {identity.ca_common_name}</span>
+          )}
+        </p>
+      )}
+
+      <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <Card className="border-sky-200/60 bg-sky-500/5 dark:border-sky-800/40">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Server className="h-5 w-5 text-brand-600" />
-              URLs para o Central Server
-            </CardTitle>
-            <CardDescription>
-              Copie e cole no painel do X-Road. Host detectado: <code className="font-mono">{urls.host}</code>
-            </CardDescription>
+            <div className="flex items-start gap-3">
+              <IconContainer icon={Server} tone="water" />
+              <div>
+                <CardTitle>URLs para o Central Server</CardTitle>
+                <CardDescription>
+                  Copie e cole no painel do X-Road. Host detectado:{' '}
+                  <code className="font-mono">{urls.host}</code>
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <CopyField
@@ -109,11 +113,13 @@ export default function XRoadGuide() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-brand-600" />
-              Console e API
-            </CardTitle>
-            <CardDescription>Acesso administrativo e automação</CardDescription>
+            <div className="flex items-start gap-3">
+              <IconContainer icon={ShieldCheck} tone="info" />
+              <div>
+                <CardTitle>Console e API</CardTitle>
+                <CardDescription>Acesso administrativo e automação</CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <CopyField label="Interface web (esta console)" value={urls.ui} />
@@ -124,57 +130,66 @@ export default function XRoadGuide() {
         </Card>
       </div>
 
-      <Card>
+      <Card className="mb-6">
         <CardHeader>
           <CardTitle>Passo a passo</CardTitle>
           <CardDescription>Fluxo típico para ambiente de desenvolvimento / homologação</CardDescription>
         </CardHeader>
         <CardContent>
-          <ol className="space-y-4">
-            {STEPS.map((step) => (
-              <li key={step.n} className="flex gap-4">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
-                  {step.n}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-gray-900">{step.title}</p>
-                  <p className="mt-0.5 text-sm text-gray-600">{step.body}</p>
-                  {'link' in step && step.link ? (
-                    <Link
-                      to={step.link.to}
-                      className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:text-brand-700"
-                    >
-                      {step.link.label}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  ) : null}
-                </div>
-              </li>
-            ))}
+          <ol className="relative space-y-0">
+            {STEPS.map((step, idx) => {
+              const isLast = idx === STEPS.length - 1;
+              return (
+                <li key={step.n} className="relative flex gap-4 pb-8 last:pb-0">
+                  {!isLast && (
+                    <span
+                      className="absolute left-4 top-10 bottom-0 w-px -translate-x-1/2 bg-sky-300/70 dark:bg-sky-700/50"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500/20 text-sm font-semibold text-sky-700 dark:text-sky-400">
+                    {step.n}
+                  </div>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <p className="font-medium text-primary">{step.title}</p>
+                    <p className="mt-0.5 text-sm text-muted">{step.body}</p>
+                    {'link' in step && step.link ? (
+                      <Link
+                        to={step.link.to}
+                        className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300"
+                      >
+                        {step.link.label}
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </CardContent>
       </Card>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="mb-6 flex flex-wrap gap-3">
         <Link to="/downloads">
           <Button type="button">
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4" aria-hidden="true" />
             Baixar certificados
           </Button>
         </Link>
         <Link to="/sign">
           <Button type="button" variant="outline">
-            <FileSignature className="h-4 w-4" />
+            <FileSignature className="h-4 w-4" aria-hidden="true" />
             Assinar CSR
           </Button>
         </Link>
       </div>
 
-      <div className="flex items-start gap-3 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+      <div className="flex items-start gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-900 dark:text-sky-200">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
         <div>
           <p className="font-medium">Ambiente de desenvolvimento</p>
-          <p className="mt-0.5 text-blue-800/90">
+          <p className="mt-0.5 text-sky-800/90 dark:text-sky-300/90">
             Esta é uma Test CA. Os Security Servers devem alcançar as portas{' '}
             <strong>8888</strong> (OCSP/API) e <strong>8899</strong> (TSA) no host{' '}
             <code className="font-mono">{urls.host}</code>. Libere no firewall da VM se necessário.

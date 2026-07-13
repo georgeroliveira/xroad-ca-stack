@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {
   Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input,
 } from '@/components/ui';
+import FormField from '@/components/FormField';
 import ThemeToggle from '@/components/ThemeToggle';
 import { api, ApiError } from '@/lib/api';
 import { useSetup } from '@/contexts/SetupContext';
@@ -65,38 +66,44 @@ export default function Setup() {
   };
 
   return (
-    <div className="relative flex min-h-full items-center justify-center px-4 py-12">
+    <div className="relative flex min-h-[100dvh] items-center justify-center bg-gray-100 px-4 py-12 dark:bg-gray-900">
       <div className="absolute right-4 top-4 z-10">
         <ThemeToggle withLabel />
       </div>
-      <div className="relative w-full max-w-lg">
-        <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-brand-950 dark:text-brand-50">
-            X-Road CA
-          </h1>
-          <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">
-            Primeira configuração
-          </p>
+      <div className="w-full max-w-sm">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold text-primary">X-Road CA</h1>
+          <p className="mt-1 text-sm text-muted">Primeira configuração</p>
         </div>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-center text-lg">Configurar nova CA</CardTitle>
-            <CardDescription className="text-center">
+          <CardHeader className="border-0">
+            <CardTitle>Configurar nova CA</CardTitle>
+            <CardDescription>
               Informe a identidade do cliente antes de emitir certificados.
               Esta etapa só pode ser feita uma vez.
             </CardDescription>
           </CardHeader>
 
           <form onSubmit={onSubmit} noValidate>
-            <CardContent className="space-y-4">
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Organização do cliente
-                </span>
+            <CardContent className="space-y-4 pt-0">
+              <FormField
+                label="Organização do cliente"
+                htmlFor="setup-org"
+                required
+                hint={
+                  <>
+                    Vai para o campo <code className="font-mono">O=</code> do certificado raiz.
+                  </>
+                }
+              >
                 <div className="relative">
-                  <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                  <Building2
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                    aria-hidden="true"
+                  />
                   <Input
+                    id="setup-org"
                     autoFocus
                     placeholder="Ex.: Secretaria Municipal de TI"
                     value={organization}
@@ -106,53 +113,52 @@ export default function Setup() {
                     required
                   />
                 </div>
-                <p className="mt-1 text-xs text-gray-500">
-                  Vai para o campo <code className="font-mono">O=</code> do certificado raiz.
-                </p>
-              </label>
+              </FormField>
 
               <button
                 type="button"
-                className="flex w-full items-center justify-between rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                className="flex w-full items-center justify-between rounded-lg border border-subtle px-3 py-2 text-sm text-secondary hover:bg-gray-50 dark:hover:bg-gray-700/30"
                 onClick={() => setAdvanced((v) => !v)}
               >
                 <span>Opções avançadas (OCSP / TSA)</span>
-                {advanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                {advanced
+                  ? <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
               </button>
 
               {advanced && (
-                <div className="space-y-3 rounded-md border border-gray-100 bg-gray-50 p-3">
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-gray-600">Nome da CA raiz</span>
+                <div className="space-y-3 rounded-xl border border-subtle bg-gray-50 p-3 dark:bg-gray-900/40">
+                  <FormField label="Nome da CA raiz" htmlFor="setup-ca">
                     <Input
+                      id="setup-ca"
                       value={caName}
                       onChange={(e) => setCaName(e.target.value)}
                       disabled={submitting}
                     />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-gray-600">Nome OCSP</span>
+                  </FormField>
+                  <FormField label="Nome OCSP" htmlFor="setup-ocsp">
                     <Input
+                      id="setup-ocsp"
                       value={ocspName}
                       onChange={(e) => setOcspName(e.target.value)}
                       disabled={submitting}
                     />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-gray-600">Nome TSA</span>
+                  </FormField>
+                  <FormField label="Nome TSA" htmlFor="setup-tsa">
                     <Input
+                      id="setup-tsa"
                       value={tsaName}
                       onChange={(e) => setTsaName(e.target.value)}
                       disabled={submitting}
                     />
-                  </label>
+                  </FormField>
                 </div>
               )}
 
               {!advanced && organization.trim() && (
-                <div className="rounded-md border border-brand-100 bg-brand-50/60 px-3 py-2 text-xs text-brand-900">
+                <div className="rounded-lg bg-sky-500/10 px-3 py-2 text-xs text-sky-900 dark:text-sky-200">
                   <p className="font-medium">Será criado:</p>
-                  <ul className="mt-1 space-y-0.5 font-mono">
+                  <ul className="mt-1 space-y-0.5 font-mono text-secondary">
                     <li>CA: {suggested.ca}</li>
                     <li>OCSP: {suggested.ocsp}</li>
                     <li>TSA: {suggested.tsa}</li>
@@ -161,13 +167,16 @@ export default function Setup() {
               )}
 
               {error && (
-                <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <div
+                  role="alert"
+                  className="rounded-lg bg-red-500/20 px-3 py-2 text-sm text-red-700 dark:text-red-400"
+                >
                   {error}
                 </div>
               )}
             </CardContent>
 
-            <CardFooter className="flex justify-end">
+            <CardFooter className="justify-end border-0 bg-transparent">
               <Button type="submit" loading={submitting} disabled={!organization.trim()}>
                 Criar CA
               </Button>

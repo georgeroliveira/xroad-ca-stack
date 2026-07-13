@@ -14,20 +14,20 @@ Chart.defaults.plugins.tooltip.caretPadding = 12;
 Chart.defaults.plugins.tooltip.cornerRadius = 8;
 Chart.defaults.plugins.tooltip.padding = 10;
 
-/** Chart palette aligned with the neutral Linear/Vercel shell. */
+/** Chart palette — Mosaic semantic (Água/Madeira/Fogo). */
 export const CHART_COLORS = {
   brand: '#3b82f6',
   brandDark: '#2563eb',
-  accent: '#10b981',
-  valid: '#10b981',
-  revoked: '#ef4444',
-  slate: '#71717a',
-  text: '#a1a1aa',
-  grid: '#e4e4e7',
+  accent: '#2eb55f',
+  valid: '#2eb55f',
+  revoked: '#ff5656',
+  slate: '#6b7280',
+  text: '#9ca3af',
+  grid: '#e5e7eb',
   tooltipBg: '#ffffff',
-  tooltipBorder: '#e4e4e7',
-  tooltipTitle: '#18181b',
-  tooltipBody: '#52525b',
+  tooltipBorder: '#e5e7eb',
+  tooltipTitle: '#111827',
+  tooltipBody: '#4b5563',
 } as const;
 
 interface ChartArea {

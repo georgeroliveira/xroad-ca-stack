@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Eye, Search, Trash2, FileText, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Eye, FileText, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input,
-  ProfileBadge, Select, Skeleton, StatusBadge, Table, TBody, TD, TH, THead, TR,
+  Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input,
+  ProfileBadge, Select, Skeleton, StatusBadge,
+  Table, TBody, TD, TH, THead, TR,
 } from '@/components/ui';
+import PageHeader from '@/components/PageHeader';
+import EmptyState from '@/components/EmptyState';
+import FormField from '@/components/FormField';
 import { api, ApiError } from '@/lib/api';
 import { formatDate, truncateMiddle } from '@/lib/utils';
 import type { CertificateSummary, CertStatus, Profile } from '@/types';
@@ -15,8 +20,7 @@ const HARD_LIMIT = 1000;
 
 export default function Certificates() {
   const navigate = useNavigate();
-  const [items, setItems] = useState<CertificateSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<'all' | CertStatus>('all');
   const [profileFilter, setProfileFilter] = useState<'all' | Profile>('all');
   const [search, setSearch] = useState('');
@@ -24,26 +28,33 @@ export default function Certificates() {
   const [revokeTarget, setRevokeTarget] = useState<CertificateSummary | null>(null);
   const [revoking, setRevoking] = useState(false);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.listCertificates({
-        status:  statusFilter  === 'all' ? undefined : statusFilter,
-        profile: profileFilter === 'all' ? undefined : profileFilter,
-        limit:   HARD_LIMIT,
-      });
-      setItems(res.certificates);
-      setPage(1);
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Failed to load certificates');
-    } finally {
-      setLoading(false);
+  const listQuery = useQuery({
+    queryKey: ['certificates', statusFilter, profileFilter],
+    queryFn: () => api.listCertificates({
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      profile: profileFilter === 'all' ? undefined : profileFilter,
+      limit: HARD_LIMIT,
+    }),
+  });
+
+  useEffect(() => {
+    if (listQuery.error) {
+      toast.error(
+        listQuery.error instanceof ApiError
+          ? listQuery.error.message
+          : 'Falha ao carregar certificados',
+      );
     }
+  }, [listQuery.error]);
+
+  useEffect(() => {
+    setPage(1);
   }, [statusFilter, profileFilter]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const items = listQuery.data?.certificates ?? [];
+  const loading = listQuery.isLoading;
+  const hasFilter = !!search.trim() || statusFilter !== 'all' || profileFilter !== 'all';
 
-  // Client-side serial search.
   const filtered = useMemo(() => {
     if (!search.trim()) return items;
     const q = search.trim().toLowerCase();
@@ -61,149 +72,245 @@ export default function Certificates() {
     setRevoking(true);
     try {
       await api.revokeCertificate(revokeTarget.serial);
-      toast.success(`Revoked ${truncateMiddle(revokeTarget.serial, 16)}`);
+      toast.success(`Revogado ${truncateMiddle(revokeTarget.serial, 16)}`);
       setRevokeTarget(null);
-      refresh();
+      await queryClient.invalidateQueries({ queryKey: ['certificates'] });
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Revocation failed');
+      toast.error(err instanceof ApiError ? err.message : 'Falha na revogação');
     } finally {
       setRevoking(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Certificates</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            All certificates issued by this CA. {items.length > 0 && (
-              <span>{filtered.length.toLocaleString()} match{filtered.length === 1 ? '' : 'es'}.</span>
-            )}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
-          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
-          Refresh
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="Certificados"
+        description={
+          items.length > 0
+            ? `Certificados emitidos por esta CA. ${filtered.length.toLocaleString('pt-BR')} correspondente${filtered.length === 1 ? '' : 's'}.`
+            : 'Todos os certificados emitidos por esta CA.'
+        }
+        actions={(
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => listQuery.refetch()}
+            disabled={loading || listQuery.isFetching}
+          >
+            <RefreshCw
+              className={loading || listQuery.isFetching ? 'h-4 w-4 animate-spin' : 'h-4 w-4'}
+              aria-hidden="true"
+            />
+            Atualizar
+          </Button>
+        )}
+      />
 
-      <Card>
+      <Card className="mb-6">
         <CardHeader>
-          <CardTitle>Filters</CardTitle>
+          <CardTitle>Filtros</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-gray-600">Status</span>
+            <FormField label="Status" htmlFor="filter-status">
               <Select
+                id="filter-status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'all' | CertStatus)}
               >
-                <option value="all">All</option>
-                <option value="valid">Valid</option>
-                <option value="revoked">Revoked</option>
+                <option value="all">Todos</option>
+                <option value="valid">Válido</option>
+                <option value="revoked">Revogado</option>
               </Select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-gray-600">Profile</span>
+            </FormField>
+            <FormField label="Perfil" htmlFor="filter-profile">
               <Select
+                id="filter-profile"
                 value={profileFilter}
                 onChange={(e) => setProfileFilter(e.target.value as 'all' | Profile)}
               >
-                <option value="all">All</option>
+                <option value="all">Todos</option>
                 <option value="auth">Auth</option>
                 <option value="sign">Sign</option>
               </Select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-gray-600">Search serial / subject</span>
+            </FormField>
+            <FormField label="Buscar serial / subject" htmlFor="filter-search">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
                 <Input
+                  id="filter-search"
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                  placeholder="e.g. 0x1A2B…"
+                  placeholder="ex.: 0x1A2B…"
                   className="pl-9"
                 />
               </div>
-            </label>
+            </FormField>
           </div>
         </CardContent>
       </Card>
 
       <Card>
-        <CardContent className="px-0 sm:px-0">
+        <CardContent className="px-0 pb-3 pt-0 sm:px-0">
           {loading ? (
-            <div className="space-y-2 px-6 py-4">
-              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}
+            <div className="space-y-2 px-5 py-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-9 w-full" />
+              ))}
             </div>
           ) : pageItems.length === 0 ? (
-            <EmptyState onSign={() => navigate('/sign')} hasFilter={!!search || statusFilter !== 'all' || profileFilter !== 'all'} />
+            <EmptyState
+              icon={FileText}
+              title={hasFilter ? 'Nenhum certificado corresponde aos filtros' : 'Nenhum certificado ainda'}
+              description={
+                hasFilter
+                  ? 'Tente ampliar ou limpar os filtros.'
+                  : 'Assine o primeiro certificado para começar.'
+              }
+              action={
+                !hasFilter ? (
+                  <Link to="/sign">
+                    <Button type="button">Assinar certificado</Button>
+                  </Link>
+                ) : undefined
+              }
+              compact
+            />
           ) : (
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Serial</TH>
-                  <TH>Subject</TH>
-                  <TH>Profile</TH>
-                  <TH>Status</TH>
-                  <TH className="whitespace-nowrap">Issued</TH>
-                  <TH className="whitespace-nowrap">Not After</TH>
-                  <TH className="text-right">Actions</TH>
-                </TR>
-              </THead>
-              <TBody>
+            <>
+              {/* Mobile card layout */}
+              <div className="space-y-3 px-5 py-4 md:hidden">
                 {pageItems.map((c) => (
-                  <TR key={c.serial}>
-                    <TD className="font-mono text-xs">{truncateMiddle(c.serial, 18)}</TD>
-                    <TD className="max-w-xs truncate" title={c.subject}>{c.subject}</TD>
-                    <TD><ProfileBadge profile={c.profile} /></TD>
-                    <TD><StatusBadge status={c.status} /></TD>
-                    <TD className="whitespace-nowrap">{formatDate(c.issued_at)}</TD>
-                    <TD className="whitespace-nowrap">{formatDate(c.not_after)}</TD>
-                    <TD className="text-right">
-                      <div className="flex justify-end gap-1">
+                  <div
+                    key={c.serial}
+                    className="rounded-xl border border-subtle bg-white p-4 shadow-xs dark:bg-gray-800"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        className="min-w-0 text-left"
+                        onClick={() => navigate(`/certificates/${encodeURIComponent(c.serial)}`)}
+                      >
+                        <p className="font-mono text-xs text-primary">
+                          {truncateMiddle(c.serial, 18)}
+                        </p>
+                        <p className="mt-1 truncate text-sm text-secondary" title={c.subject}>
+                          {c.subject}
+                        </p>
+                      </button>
+                      <div className="flex shrink-0 gap-1">
                         <Button
-                          size="icon" variant="ghost"
-                          aria-label="View certificate"
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Ver certificado"
                           onClick={() => navigate(`/certificates/${encodeURIComponent(c.serial)}`)}
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-4 w-4" aria-hidden="true" />
                         </Button>
                         {c.status === 'valid' && (
                           <Button
-                            size="icon" variant="ghost"
-                            aria-label="Revoke certificate"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Revogar certificado"
                             onClick={() => setRevokeTarget(c)}
-                            className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                            className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-500/10"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         )}
                       </div>
-                    </TD>
-                  </TR>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <ProfileBadge profile={c.profile} />
+                      <StatusBadge status={c.status} />
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-1 text-xs text-muted">
+                      <span>Emitido: {formatDate(c.issued_at)}</span>
+                      <span>Validade: {formatDate(c.not_after)}</span>
+                    </div>
+                  </div>
                 ))}
-              </TBody>
-            </Table>
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden md:block">
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>Serial</TH>
+                      <TH>Subject</TH>
+                      <TH>Perfil</TH>
+                      <TH>Status</TH>
+                      <TH className="whitespace-nowrap">Emitido</TH>
+                      <TH className="whitespace-nowrap">Validade</TH>
+                      <TH className="text-right">Ações</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {pageItems.map((c) => (
+                      <TR key={c.serial}>
+                        <TD className="font-mono text-xs">{truncateMiddle(c.serial, 18)}</TD>
+                        <TD className="max-w-xs truncate" title={c.subject}>{c.subject}</TD>
+                        <TD><ProfileBadge profile={c.profile} /></TD>
+                        <TD><StatusBadge status={c.status} /></TD>
+                        <TD className="whitespace-nowrap">{formatDate(c.issued_at)}</TD>
+                        <TD className="whitespace-nowrap">{formatDate(c.not_after)}</TD>
+                        <TD className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label="Ver certificado"
+                              onClick={() => navigate(`/certificates/${encodeURIComponent(c.serial)}`)}
+                            >
+                              <Eye className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                            {c.status === 'valid' && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label="Revogar certificado"
+                                onClick={() => setRevokeTarget(c)}
+                                className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-500/10"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
+                        </TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
         {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-gray-200 px-6 py-3 text-sm">
-            <span className="text-gray-600">
-              Page {safePage} of {totalPages}
+          <div className="flex items-center justify-between border-t border-subtle px-5 py-3 text-sm">
+            <span className="text-muted">
+              Página {safePage} de {totalPages}
             </span>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline"
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={safePage === 1}>
-                Previous
+                disabled={safePage === 1}
+              >
+                Anterior
               </Button>
-              <Button size="sm" variant="outline"
+              <Button
+                size="sm"
+                variant="outline"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={safePage === totalPages}>
-                Next
+                disabled={safePage === totalPages}
+              >
+                Próxima
               </Button>
             </div>
           </div>
@@ -212,56 +319,37 @@ export default function Certificates() {
 
       <Dialog
         open={revokeTarget !== null}
-        onClose={() => !revoking && setRevokeTarget(null)}
-        title="Revoke certificate?"
-        description="This action cannot be undone. The certificate will be added to the next CRL."
-        footer={
+        onClose={() => { if (!revoking) setRevokeTarget(null); }}
+        title="Revogar certificado?"
+        description="Esta ação não pode ser desfeita. O certificado será incluído na próxima CRL."
+        footer={(
           <>
             <Button variant="outline" onClick={() => setRevokeTarget(null)} disabled={revoking}>
-              Cancel
+              Cancelar
             </Button>
             <Button variant="destructive" onClick={onRevoke} loading={revoking}>
-              Revoke
+              Revogar
             </Button>
           </>
-        }
+        )}
       >
         {revokeTarget && (
           <div className="space-y-2 text-sm">
             <div>
-              <span className="text-gray-500">Serial:</span>{' '}
-              <span className="font-mono">{revokeTarget.serial}</span>
+              <span className="text-muted">Serial:</span>{' '}
+              <span className="font-mono text-primary">{revokeTarget.serial}</span>
             </div>
             <div>
-              <span className="text-gray-500">Subject:</span>{' '}
-              <span>{revokeTarget.subject}</span>
+              <span className="text-muted">Subject:</span>{' '}
+              <span className="text-secondary">{revokeTarget.subject}</span>
             </div>
-            <div>
-              <span className="text-gray-500">Profile:</span>{' '}
-              <Badge tone={revokeTarget.profile === 'auth' ? 'blue' : 'gray'}>
-                {revokeTarget.profile}
-              </Badge>
+            <div className="flex items-center gap-2">
+              <span className="text-muted">Perfil:</span>
+              <ProfileBadge profile={revokeTarget.profile} />
             </div>
           </div>
         )}
       </Dialog>
-    </div>
-  );
-}
-
-function EmptyState({ onSign, hasFilter }: { onSign(): void; hasFilter: boolean }) {
-  return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
-        <FileText className="h-6 w-6 text-gray-400" />
-      </div>
-      <p className="text-sm font-medium text-gray-700">
-        {hasFilter ? 'No certificates match the current filters.' : 'No certificates yet.'}
-      </p>
-      <p className="mb-4 mt-1 text-xs text-gray-500">
-        {hasFilter ? 'Try widening or clearing your filters.' : 'Sign your first certificate to get started.'}
-      </p>
-      {!hasFilter && <Button onClick={onSign}>Sign a certificate</Button>}
     </div>
   );
 }

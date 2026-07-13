@@ -31,7 +31,7 @@ export default function CaStatusChart({ stats, loading }: CaStatusChartProps) {
 
   if (total === 0) {
     return (
-      <div className="flex h-[260px] items-center justify-center text-sm text-gray-400">
+      <div className="flex h-[260px] items-center justify-center text-sm text-muted">
         Nenhum certificado para exibir.
       </div>
     );

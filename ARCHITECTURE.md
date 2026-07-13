@@ -398,3 +398,22 @@ Client Request (OCSP)
 - SIEM integration via JSON logs
 - Monitoring via Prometheus
 - Backup integration via volume mounts
+
+## Frontend admin console (UI design system)
+
+Stack preserved: React 18 + Vite 5 + Tailwind CSS 3 + React Router + TanStack Query.
+
+Visual direction is inspired by Cruip Mosaic (structure/density) with Vercel/Geist and Linear
+discipline, adapted locally (no Next.js / Tailwind 4 / Cruip branding).
+
+Semantic color model (Feng Shui, functional use only):
+
+- Water (blue): identity, X-Road, focus, links, info
+- Wood (green): healthy/valid/success
+- Fire (red): revoked/danger/destructive
+- Earth (amber): warnings, development environment
+- Metal (zinc/gray): shell surfaces, cards, borders, PKI chrome (~75% of UI)
+
+Tokens live in `frontend/tailwind.config.js` and `frontend/src/index.css`
+(`text-primary|muted|…`, `surface-*`, `border-*`, `action-*`, `status-*`, nav washes).
+Shared primitives: `PageHeader`, `EmptyState`, `FormField`, `IconContainer`, `ui.tsx`.

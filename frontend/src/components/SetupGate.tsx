@@ -15,7 +15,7 @@ export default function SetupGate({ children }: SetupGateProps) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50 text-sm text-gray-500">
+      <div className="flex min-h-screen items-center justify-center bg-gray-100 text-sm text-muted dark:bg-gray-900">
         Verificando estado da CA…
       </div>
     );
