@@ -1,18 +1,18 @@
 import { NavLink } from 'react-router-dom';
+import {
+  LayoutDashboard, FileText, PlusCircle, History, Download, Server,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useSetup } from '@/contexts/SetupContext';
-import { useTheme } from '@/contexts/ThemeContext';
-import ThemeToggle from '@/components/ThemeToggle';
-import IgnitekIcon from '@/components/IgnitekIcon';
-import type { IgnitekIconName } from '@/lib/ignitek-icons';
 
-const items: { to: string; label: string; icon: IgnitekIconName; end?: boolean }[] = [
-  { to: '/',             label: 'Dashboard',    icon: 'dashboard',    end: true },
-  { to: '/xroad',        label: 'X-Road',       icon: 'xroad' },
-  { to: '/sign',         label: 'Assinar CSR',  icon: 'sign' },
-  { to: '/certificates', label: 'Certificados', icon: 'certificates' },
-  { to: '/downloads',    label: 'Downloads',    icon: 'downloads' },
-  { to: '/audit',        label: 'Audit Log',    icon: 'audit' },
+const items: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
+  { to: '/',             label: 'Dashboard',    icon: LayoutDashboard, end: true },
+  { to: '/xroad',        label: 'X-Road',       icon: Server },
+  { to: '/sign',         label: 'Assinar CSR',  icon: PlusCircle },
+  { to: '/certificates', label: 'Certificados', icon: FileText },
+  { to: '/downloads',    label: 'Downloads',    icon: Download },
+  { to: '/audit',        label: 'Audit Log',    icon: History },
 ];
 
 interface SidebarProps {
@@ -21,71 +21,41 @@ interface SidebarProps {
 
 export default function Sidebar({ onNavigate }: SidebarProps) {
   const { identity } = useSetup();
-  const { theme } = useTheme();
   const orgLabel = identity?.organization ?? 'X-Road CA';
-  const isDark = theme === 'dark';
 
   return (
     <aside
       className={cn(
-        'flex h-full w-64 shrink-0 flex-col overflow-hidden rounded-r-2xl lg:rounded-2xl',
-        'border border-brand-100/90 bg-white/95 shadow-card backdrop-blur-sm',
-        'dark:border-transparent dark:bg-brand-gradient dark:shadow-sidebar',
+        'flex h-full w-60 shrink-0 flex-col border-r',
+        'border-brand-200 bg-white',
+        'dark:border-brand-800 dark:bg-brand-950',
       )}
     >
-      <div
-        className={cn(
-          'flex h-16 items-center gap-3 border-b px-5',
-          'border-brand-100 dark:border-white/10',
-        )}
-      >
-        <div
-          className={cn(
-            'relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl',
-            'bg-brand-50 ring-1 ring-brand-200/80',
-            'dark:bg-white/10 dark:ring-white/20',
-          )}
-        >
-          <img src="/ignitek-logo.png" alt="Ignitek" className="h-8 w-8 object-contain" />
-          <span className="absolute bottom-0 left-0 top-0 w-0.5 bg-accent-gradient" aria-hidden="true" />
-        </div>
+      <div className="flex h-14 items-center border-b border-brand-200 px-4 dark:border-brand-800">
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold tracking-tight text-brand-950 dark:text-white">
+          <div className="truncate text-sm font-semibold tracking-tight text-brand-950 dark:text-brand-50">
             X-Road CA
           </div>
-          <div className="text-xs text-brand-600/70 dark:text-white/55">Admin Console</div>
+          <div className="text-xs text-brand-500 dark:text-brand-400">Admin Console</div>
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3 scrollbar-thin">
-        <ul className="space-y-1">
-          {items.map(({ to, label, icon, end }) => (
+      <nav className="flex-1 overflow-y-auto p-2 scrollbar-thin">
+        <ul className="space-y-0.5">
+          {items.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
               <NavLink
                 to={to}
                 end={end}
                 onClick={onNavigate}
                 className={({ isActive }) => cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150',
+                  'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
                   isActive
                     ? 'nav-active-light dark:nav-active-dark'
                     : 'nav-idle-light dark:nav-idle-dark',
                 )}
               >
-                <span
-                  className={cn(
-                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-md p-1',
-                    'bg-white/80 ring-1 ring-brand-100/80 shadow-sm',
-                    'dark:bg-white/10 dark:ring-white/15',
-                  )}
-                >
-                  <IgnitekIcon
-                    name={icon}
-                    darkBg={icon === 'xroad' && isDark}
-                    size="sm"
-                    className="h-[18px] w-[18px]"
-                  />
-                </span>
+                <Icon className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
                 <span>{label}</span>
               </NavLink>
             </li>
@@ -93,22 +63,13 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
         </ul>
       </nav>
 
-      <div
-        className={cn(
-          'space-y-3 border-t p-4',
-          'border-brand-100 bg-brand-50/40',
-          'dark:border-white/10 dark:bg-black/10',
+      <div className="border-t border-brand-200 px-4 py-3 dark:border-brand-800">
+        <p className="truncate text-xs font-medium text-brand-700 dark:text-brand-300">{orgLabel}</p>
+        {identity?.ca_common_name && (
+          <p className="mt-0.5 truncate font-mono text-[10px] text-brand-400">
+            {identity.ca_common_name}
+          </p>
         )}
-      >
-        <ThemeToggle label="always" fullWidth />
-        <div className="text-xs text-brand-700 dark:text-white/55">
-          <p className="font-medium text-brand-900 dark:text-white/90">{orgLabel}</p>
-          {identity?.ca_common_name && (
-            <p className="mt-0.5 truncate font-mono text-[10px] text-brand-500 dark:text-white/45">
-              {identity.ca_common_name}
-            </p>
-          )}
-        </div>
       </div>
     </aside>
   );

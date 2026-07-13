@@ -36,30 +36,28 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex min-h-full items-center justify-center overflow-hidden px-4 py-12">
+    <div className="relative flex min-h-full items-center justify-center px-4 py-12">
       <div className="absolute right-4 top-4 z-10">
-        <ThemeToggle label="always" />
+        <ThemeToggle withLabel />
       </div>
-      <div className="pointer-events-none absolute -left-24 top-16 h-72 w-72 rounded-full bg-brand-300/25 blur-3xl dark:bg-brand-500/20" />
-      <div className="pointer-events-none absolute -right-16 bottom-8 h-64 w-64 rounded-full bg-accent-500/15 blur-3xl" />
       <div className="relative w-full max-w-md">
-        <div className="mb-6 flex flex-col items-center justify-center gap-3">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-gradient p-2 shadow-sidebar ring-1 ring-white/20">
-            <img src="/ignitek-logo.png" alt="Ignitek" className="h-11 w-11 object-contain" />
-          </div>
-          <p className="text-sm font-medium text-brand-800/80">Ignitek · X-Road Test CA</p>
+        <div className="mb-8 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight text-brand-950 dark:text-brand-50">
+            X-Road CA
+          </h1>
+          <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">Admin Console</p>
         </div>
         <Card>
           <CardHeader>
-            <CardTitle className="text-center text-xl">X-Road CA Console</CardTitle>
+            <CardTitle className="text-center text-lg">Entrar</CardTitle>
             <CardDescription className="text-center">
-              Enter your API key to continue.
+              Informe a API key para continuar.
             </CardDescription>
           </CardHeader>
           <form onSubmit={onSubmit} noValidate>
             <CardContent className="space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-gray-700">API Key</span>
+                <span className="mb-1.5 block text-sm font-medium text-brand-700 dark:text-brand-300">API Key</span>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                   <Input
@@ -88,8 +86,8 @@ export default function Login() {
             </CardFooter>
           </form>
         </Card>
-        <p className="mt-6 text-center text-xs text-gray-500">
-          Authenticated against <code className="font-mono">/api/v1/stats</code>. Key stored in <code className="font-mono">sessionStorage</code> for the lifetime of this tab.
+        <p className="mt-6 text-center text-xs text-brand-500 dark:text-brand-400">
+          Autenticado em <code className="font-mono">/api/v1/stats</code>. A chave fica em <code className="font-mono">sessionStorage</code> nesta aba.
         </p>
       </div>
     </div>

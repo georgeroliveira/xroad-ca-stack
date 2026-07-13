@@ -14,20 +14,20 @@ Chart.defaults.plugins.tooltip.caretPadding = 12;
 Chart.defaults.plugins.tooltip.cornerRadius = 8;
 Chart.defaults.plugins.tooltip.padding = 10;
 
-/** Premium palette aligned with tailwind brand/accent tokens. */
+/** Chart palette aligned with the neutral Linear/Vercel shell. */
 export const CHART_COLORS = {
-  brand: '#4a7cbc',
-  brandDark: '#223c63',
-  accent: '#24c97a',
-  valid: '#24c97a',
+  brand: '#3b82f6',
+  brandDark: '#2563eb',
+  accent: '#10b981',
+  valid: '#10b981',
   revoked: '#ef4444',
-  slate: '#6a9ad4',
-  text: '#8fb8e3',
-  grid: '#e8f1fa',
+  slate: '#71717a',
+  text: '#a1a1aa',
+  grid: '#e4e4e7',
   tooltipBg: '#ffffff',
-  tooltipBorder: '#dceaf7',
-  tooltipTitle: '#182a47',
-  tooltipBody: '#2d4f7f',
+  tooltipBorder: '#e4e4e7',
+  tooltipTitle: '#18181b',
+  tooltipBody: '#52525b',
 } as const;
 
 interface ChartArea {

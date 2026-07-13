@@ -19,10 +19,10 @@ export default function Header({ onOpenSidebar }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-brand-100/80 bg-white/85 px-4 backdrop-blur-xl dark:border-brand-800/60 dark:bg-brand-950/75 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-brand-200 bg-white/80 px-4 backdrop-blur-md dark:border-brand-800 dark:bg-brand-950/80 sm:px-6">
       <button
         onClick={onOpenSidebar}
-        className="-ml-2 rounded-lg p-2 text-brand-800 transition-colors hover:bg-brand-50 dark:text-white/80 dark:hover:bg-white/10 lg:hidden"
+        className="-ml-2 rounded-md p-2 text-brand-600 transition-colors hover:bg-brand-100 hover:text-brand-950 dark:text-brand-400 dark:hover:bg-brand-900 dark:hover:text-brand-50 lg:hidden"
         aria-label="Open menu"
       >
         <Menu className="h-5 w-5" />

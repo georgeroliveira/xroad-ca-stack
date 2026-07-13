@@ -1,0 +1,20 @@
+# Optional ops UI — not part of the CA product stack.
+# Usage: cd ops/portainer && docker compose up -d
+services:
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      # Portainer needs write access to manage containers (restart, etc.).
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    ports:
+      # Bind to localhost only — use SSH tunnel from your laptop.
+      # Change to "9443:9443" only if the host firewall restricts access.
+      - "127.0.0.1:9443:9443"
+
+volumes:
+  portainer_data:

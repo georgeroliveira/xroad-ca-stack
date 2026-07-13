@@ -5,54 +5,52 @@
 @layer base {
   html, body, #root { height: 100%; }
   body {
-    @apply bg-shell-gradient text-brand-950 antialiased font-sans;
-    @apply dark:bg-shell-gradient-dark dark:text-brand-50;
-    background-attachment: fixed;
+    @apply bg-brand-50 text-brand-950 antialiased font-sans;
+    @apply dark:bg-brand-950 dark:text-brand-50;
   }
   *:focus-visible {
-    @apply outline-none ring-2 ring-brand-500/60 ring-offset-2 ring-offset-white;
-    @apply dark:ring-brand-400/50 dark:ring-offset-brand-950;
+    @apply outline-none ring-2 ring-accent-500/50 ring-offset-2 ring-offset-white;
+    @apply dark:ring-accent-400/40 dark:ring-offset-brand-950;
   }
 }
 
 @layer components {
   .page-title {
-    @apply text-2xl font-bold tracking-tight text-brand-950 md:text-3xl;
-    @apply dark:text-white;
+    @apply text-2xl font-semibold tracking-tight text-brand-950 md:text-3xl;
+    @apply dark:text-brand-50;
   }
   .page-subtitle {
-    @apply mt-1 text-sm text-brand-800/70 dark:text-brand-200/70;
+    @apply mt-1 text-sm text-brand-500 dark:text-brand-400;
   }
 
   .surface-card {
-    @apply rounded-xl border border-brand-100/80 bg-white/95 shadow-card backdrop-blur-sm;
-    @apply dark:border-brand-700/50 dark:bg-brand-900/60 dark:shadow-sidebar;
+    @apply rounded-lg border border-brand-200 bg-white shadow-card;
+    @apply dark:border-brand-800 dark:bg-brand-900 dark:shadow-none;
   }
 
   .surface-card-premium {
-    @apply rounded-xl border border-brand-200/60 bg-gradient-to-br from-white via-white to-brand-50/50 shadow-card;
-    @apply dark:border-brand-600/40 dark:from-brand-900/80 dark:via-brand-900/60 dark:to-brand-950/80;
+    @apply rounded-lg border border-brand-200 bg-white shadow-card;
+    @apply dark:border-brand-800 dark:bg-brand-900;
   }
 
   .btn-brand {
-    @apply bg-brand-gradient text-white shadow-glow transition-all duration-200;
-    @apply hover:brightness-110 hover:shadow-card-hover active:scale-[0.98];
+    @apply bg-brand-950 text-white transition-colors duration-150;
+    @apply hover:bg-brand-800 active:scale-[0.98];
+    @apply dark:bg-brand-50 dark:text-brand-950 dark:hover:bg-white;
   }
 
-  /* Light sidebar nav */
   .nav-active-light {
-    @apply border-l-2 border-accent-500 bg-brand-50 text-brand-900 shadow-sm ring-1 ring-brand-100;
+    @apply bg-brand-100 text-brand-950;
   }
   .nav-idle-light {
-    @apply text-brand-800/75 hover:bg-brand-50/80 hover:text-brand-950;
+    @apply text-brand-600 hover:bg-brand-100 hover:text-brand-950;
   }
 
-  /* Dark sidebar nav */
   .nav-active-dark {
-    @apply border-l-2 border-accent-500 bg-white/10 text-white shadow-sm;
+    @apply bg-brand-800 text-brand-50;
   }
   .nav-idle-dark {
-    @apply text-white/70 hover:bg-white/5 hover:text-white;
+    @apply text-brand-400 hover:bg-brand-900 hover:text-brand-50;
   }
 }
 

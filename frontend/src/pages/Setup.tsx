@@ -65,23 +65,23 @@ export default function Setup() {
   };
 
   return (
-    <div className="relative flex min-h-full items-center justify-center overflow-hidden px-4 py-12">
+    <div className="relative flex min-h-full items-center justify-center px-4 py-12">
       <div className="absolute right-4 top-4 z-10">
-        <ThemeToggle label="always" />
+        <ThemeToggle withLabel />
       </div>
-      <div className="pointer-events-none absolute -left-24 top-16 h-72 w-72 rounded-full bg-brand-300/25 blur-3xl dark:bg-brand-500/20" />
-      <div className="pointer-events-none absolute -right-16 bottom-8 h-64 w-64 rounded-full bg-accent-500/15 blur-3xl" />
       <div className="relative w-full max-w-lg">
-        <div className="mb-6 flex flex-col items-center justify-center gap-3">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-gradient p-2 shadow-sidebar">
-            <img src="/ignitek-logo.png" alt="Ignitek" className="h-11 w-11 object-contain" />
-          </div>
-          <p className="text-sm font-medium text-brand-800/80">Primeira configuração da CA</p>
+        <div className="mb-8 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight text-brand-950 dark:text-brand-50">
+            X-Road CA
+          </h1>
+          <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">
+            Primeira configuração
+          </p>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-center text-xl">Configurar nova CA</CardTitle>
+            <CardTitle className="text-center text-lg">Configurar nova CA</CardTitle>
             <CardDescription className="text-center">
               Informe a identidade do cliente antes de emitir certificados.
               Esta etapa só pode ser feita uma vez.

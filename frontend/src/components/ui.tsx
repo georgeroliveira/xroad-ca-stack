@@ -19,11 +19,11 @@ type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outlin
 type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const variants: Record<ButtonVariant, string> = {
-  primary:     'btn-brand disabled:opacity-60 disabled:hover:brightness-100 disabled:active:scale-100',
-  secondary:   'bg-brand-100 text-brand-900 shadow-sm hover:bg-brand-200 disabled:opacity-60',
-  destructive: 'bg-red-600 text-white shadow-sm hover:bg-red-700 disabled:bg-red-600/60',
-  ghost:       'bg-transparent text-brand-800 hover:bg-brand-50 dark:text-brand-100 dark:hover:bg-white/10',
-  outline:     'border border-brand-200/80 bg-white/80 text-brand-800 shadow-sm hover:border-brand-300 hover:bg-brand-50/80 dark:border-brand-600/50 dark:bg-brand-900/40 dark:text-brand-100 dark:hover:bg-brand-800/50',
+  primary:     'btn-brand disabled:opacity-60 disabled:active:scale-100',
+  secondary:   'bg-brand-100 text-brand-900 hover:bg-brand-200 disabled:opacity-60 dark:bg-brand-800 dark:text-brand-50 dark:hover:bg-brand-700',
+  destructive: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/60',
+  ghost:       'bg-transparent text-brand-700 hover:bg-brand-100 dark:text-brand-300 dark:hover:bg-brand-800',
+  outline:     'border border-brand-200 bg-white text-brand-700 hover:bg-brand-50 dark:border-brand-700 dark:bg-brand-900 dark:text-brand-200 dark:hover:bg-brand-800',
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -77,12 +77,12 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('text-base font-semibold tracking-tight text-brand-950', className)} {...props} />
+    <h3 className={cn('text-base font-semibold tracking-tight text-brand-950 dark:text-brand-50', className)} {...props} />
   );
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('mt-1 text-sm text-brand-800/65', className)} {...props} />;
+  return <p className={cn('mt-1 text-sm text-brand-500 dark:text-brand-400', className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -92,7 +92,7 @@ export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivEleme
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('px-6 py-4 border-t border-gray-100 bg-gray-50/60 rounded-b-xl', className)}
+      className={cn('rounded-b-lg border-t border-brand-200 bg-brand-50/80 px-6 py-4 dark:border-brand-800 dark:bg-brand-950/50', className)}
       {...props}
     />
   );
@@ -108,12 +108,12 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
       ref={ref}
       type={type}
       className={cn(
-        'flex h-10 w-full rounded-lg border border-brand-200/80 bg-white/90 px-3 py-2 text-sm shadow-sm',
-        'placeholder:text-brand-400/70 transition-colors',
+        'flex h-10 w-full rounded-md border border-brand-200 bg-white px-3 py-2 text-sm',
+        'placeholder:text-brand-400 transition-colors',
         'hover:border-brand-300',
-        'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/30 focus-visible:outline-none',
-        'dark:border-brand-600/50 dark:bg-brand-900/50 dark:text-brand-50 dark:placeholder:text-brand-400/50',
-        'dark:hover:border-brand-500',
+        'focus-visible:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500/20 focus-visible:outline-none',
+        'dark:border-brand-700 dark:bg-brand-900 dark:text-brand-50 dark:placeholder:text-brand-500',
+        'dark:hover:border-brand-600',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
@@ -132,9 +132,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
     <select
       ref={ref}
       className={cn(
-        'flex h-10 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm',
-        'transition-colors hover:border-gray-300',
-        'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
+        'flex h-10 w-full rounded-md border border-brand-200 bg-white px-3 py-2 text-sm',
+        'transition-colors hover:border-brand-300',
+        'focus-visible:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500/20 focus-visible:outline-none',
+        'dark:border-brand-700 dark:bg-brand-900 dark:text-brand-50',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
@@ -153,9 +154,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     <textarea
       ref={ref}
       className={cn(
-        'flex min-h-[8rem] w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-mono shadow-sm',
-        'placeholder:text-gray-400 transition-colors hover:border-gray-300',
-        'focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none',
+        'flex min-h-[8rem] w-full rounded-md border border-brand-200 bg-white px-3 py-2 text-sm font-mono',
+        'placeholder:text-brand-400 transition-colors hover:border-brand-300',
+        'focus-visible:border-accent-500 focus-visible:ring-2 focus-visible:ring-accent-500/20 focus-visible:outline-none',
+        'dark:border-brand-700 dark:bg-brand-900 dark:text-brand-50 dark:placeholder:text-brand-500',
         'disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
@@ -172,11 +174,11 @@ Textarea.displayName = 'Textarea';
 type BadgeTone = 'gray' | 'green' | 'red' | 'yellow' | 'blue';
 
 const badgeTones: Record<BadgeTone, string> = {
-  gray:   'bg-gray-100 text-gray-700',
-  green:  'bg-green-100 text-green-700',
-  red:    'bg-red-100 text-red-700',
-  yellow: 'bg-yellow-100 text-yellow-800',
-  blue:   'bg-brand-100 text-brand-800 ring-1 ring-brand-200/60',
+  gray:   'bg-brand-100 text-brand-700 dark:bg-brand-800 dark:text-brand-300',
+  green:  'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400',
+  red:    'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400',
+  yellow: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-400',
+  blue:   'bg-accent-50 text-accent-700 dark:bg-accent-500/10 dark:text-accent-400',
 };
 
 export function Badge({
@@ -188,7 +190,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium shadow-sm',
+        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium',
         badgeTones[tone], className,
       )}
       {...props}
@@ -203,7 +205,7 @@ export function Badge({
 /* -------------------------------------------------------------------------- */
 
 export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('animate-pulse rounded-lg bg-gray-200/80', className)} {...props} />;
+  return <div className={cn('animate-pulse rounded-md bg-brand-200/70 dark:bg-brand-800', className)} {...props} />;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -219,22 +221,22 @@ export function Table({ className, ...props }: TableHTMLAttributes<HTMLTableElem
 }
 
 export function THead(props: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className="border-b border-brand-100 bg-brand-50/60 dark:border-brand-700 dark:bg-brand-900/50" {...props} />;
+  return <thead className="border-b border-brand-200 bg-brand-50 dark:border-brand-800 dark:bg-brand-950/80" {...props} />;
 }
 
 export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className="divide-y divide-gray-100" {...props} />;
+  return <tbody className="divide-y divide-brand-100 dark:divide-brand-800" {...props} />;
 }
 
 export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('hover:bg-brand-50/50 transition-colors dark:hover:bg-brand-800/30', className)} {...props} />;
+  return <tr className={cn('transition-colors hover:bg-brand-50 dark:hover:bg-brand-900/60', className)} {...props} />;
 }
 
 export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
       className={cn(
-        'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-600',
+        'px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-brand-500 dark:text-brand-400',
         className,
       )}
       {...props}
@@ -285,24 +287,24 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
     >
       <div
         ref={dialogRef}
-        className="w-full max-w-md rounded-xl border border-gray-100 bg-white shadow-xl animate-in"
+        className="w-full max-w-md rounded-lg border border-brand-200 bg-white shadow-xl animate-in dark:border-brand-800 dark:bg-brand-900"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-brand-200 px-6 py-4 dark:border-brand-800">
           <div className="min-w-0">
-            {title && <h2 className="text-base font-semibold text-gray-900">{title}</h2>}
-            {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+            {title && <h2 className="text-base font-semibold text-brand-950 dark:text-brand-50">{title}</h2>}
+            {description && <p className="mt-1 text-sm text-brand-500 dark:text-brand-400">{description}</p>}
           </div>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="-m-1 rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+            className="-m-1 rounded-md p-1 text-brand-500 hover:bg-brand-100 hover:text-brand-950 dark:hover:bg-brand-800 dark:hover:text-brand-50"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        {children && <div className="px-6 py-4 text-sm text-gray-700">{children}</div>}
+        {children && <div className="px-6 py-4 text-sm text-brand-700 dark:text-brand-300">{children}</div>}
         {footer && (
-          <div className="flex justify-end gap-2 border-t border-gray-100 px-6 py-4">{footer}</div>
+          <div className="flex justify-end gap-2 border-t border-brand-200 px-6 py-4 dark:border-brand-800">{footer}</div>
         )}
       </div>
     </div>

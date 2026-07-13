@@ -28,16 +28,16 @@ function StatCard({
   loading?: boolean;
 }) {
   return (
-    <Card className="surface-card-premium transition-shadow hover:shadow-card-hover">
+    <Card className="transition-shadow hover:shadow-card-hover">
       <CardContent className="pt-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-500/80">{label}</p>
-            <div className="mt-1.5 text-3xl font-bold tracking-tight text-brand-950">
+            <p className="text-xs font-medium uppercase tracking-wide text-brand-500 dark:text-brand-400">{label}</p>
+            <div className="mt-1.5 text-3xl font-semibold tracking-tight text-brand-950 dark:text-brand-50">
               {loading ? <Skeleton className="h-8 w-16" /> : value}
             </div>
           </div>
-          <div className={`rounded-xl bg-gradient-to-br p-3 shadow-sm ${accent}`}>
+          <div className={`rounded-md p-2.5 ${accent}`}>
             <Icon className="h-5 w-5" />
           </div>
         </div>
@@ -87,26 +87,22 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <Card className="surface-card-premium dark:overflow-hidden dark:border-transparent dark:bg-brand-gradient dark:text-white dark:shadow-sidebar">
-        <CardContent className="relative flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="pointer-events-none absolute -right-8 -top-8 hidden h-32 w-32 rounded-full bg-accent-500/20 blur-2xl dark:block" />
-          <div className="relative flex items-start gap-3">
-            <div className="rounded-xl bg-brand-100 p-2.5 ring-1 ring-brand-200/60 dark:bg-white/15 dark:ring-white/20">
-              <Server className="h-5 w-5 text-brand-700 dark:text-white" />
+      <Card>
+        <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="rounded-md border border-brand-200 bg-brand-50 p-2 dark:border-brand-700 dark:bg-brand-800">
+              <Server className="h-5 w-5 text-brand-700 dark:text-brand-200" />
             </div>
             <div>
-              <p className="font-medium text-brand-950 dark:text-white">Configurar instância X-Road</p>
-              <p className="mt-0.5 text-sm text-brand-800/75 dark:text-white/75">
+              <p className="font-medium text-brand-950 dark:text-brand-50">Configurar instância X-Road</p>
+              <p className="mt-0.5 text-sm text-brand-500 dark:text-brand-400">
                 URLs de OCSP/TSA, passo a passo e download da CA para o Central Server.
               </p>
-              <p className="mt-1 font-mono text-xs text-brand-600/80 dark:text-white/55">OCSP: {urls.ocsp}</p>
+              <p className="mt-1 font-mono text-xs text-brand-400">OCSP: {urls.ocsp}</p>
             </div>
           </div>
-          <Link to="/xroad" className="relative">
-            <Button
-              type="button"
-              className="dark:bg-white dark:text-brand-900 dark:shadow-glow dark:hover:brightness-100"
-            >
+          <Link to="/xroad">
+            <Button type="button">
               Abrir guia X-Road
               <ArrowRight className="h-4 w-4" />
             </Button>
@@ -117,15 +113,15 @@ export default function Dashboard() {
       {/* Stat cards */}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total" value={stats?.total_certificates ?? 0}
-          icon={FileText} accent="from-brand-100 to-brand-200 text-brand-800" loading={loading} />
+          icon={FileText} accent="bg-brand-100 text-brand-700 dark:bg-brand-800 dark:text-brand-200" loading={loading} />
         <StatCard label="Valid" value={stats?.valid_certificates ?? 0}
-          icon={CheckCircle2} accent="from-accent-50 to-accent-100 text-accent-700" loading={loading} />
+          icon={CheckCircle2} accent="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400" loading={loading} />
         <StatCard label="Revoked" value={stats?.revoked_certificates ?? 0}
-          icon={ShieldOff} accent="from-red-50 to-red-100 text-red-700" loading={loading} />
+          icon={ShieldOff} accent="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400" loading={loading} />
         <StatCard
           label="Auth / Sign"
           value={stats ? `${stats.auth_certificates} / ${stats.sign_certificates}` : '0 / 0'}
-          icon={Layers} accent="from-brand-50 to-brand-100 text-brand-700" loading={loading}
+          icon={Layers} accent="bg-brand-100 text-brand-700 dark:bg-brand-800 dark:text-brand-200" loading={loading}
         />
       </div>
 

@@ -257,6 +257,7 @@ This stack is **POC/dev/staging ready**. Before deploying to real production:
 - [ ] Restrict network exposure (firewall rules, VPN, or SSH tunnel)
 - [ ] Setup automated backups to an external destination (S3, NFS)
 - [ ] Connect external monitoring stack (Prometheus + Grafana + Loki)
+- [ ] Optional: Portainer UI — `ops/portainer/` (separate compose; not in main stack)
 - [ ] Test disaster recovery procedure
 - [ ] Document operational runbooks
 - [ ] Plan API key rotation strategy
