@@ -12,7 +12,7 @@ import {
 } from '@/components/ui';
 import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, auditApiErrorMessage } from '@/lib/api';
 import { auditEventTone, formatAuditDetail } from '@/lib/audit';
 import {
   copyToClipboard, downloadBlob, formatDate, pemToDer,
@@ -52,6 +52,7 @@ export default function CertificateDetail() {
   const loading = certQuery.isLoading;
   const auditEntries = auditQuery.data?.entries ?? null;
   const auditLoading = auditQuery.isLoading;
+  const auditError = auditQuery.isError ? auditApiErrorMessage(auditQuery.error) : null;
 
   const onRevoke = async () => {
     if (!cert) return;
@@ -260,6 +261,12 @@ export default function CertificateDetail() {
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
+          ) : auditError ? (
+            <EmptyState
+              title="Não foi possível carregar a auditoria"
+              description={auditError}
+              compact
+            />
           ) : auditEntries && auditEntries.length > 0 ? (
             <Table>
               <THead>

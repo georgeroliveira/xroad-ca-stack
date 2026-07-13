@@ -2,7 +2,7 @@ import { useEffect, useMemo, type ComponentType } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, CheckCircle2, FileText, Layers, PlusCircle, Server, ShieldOff, AlertTriangle,
+  ArrowRight, CheckCircle2, FileText, Layers, PlusCircle, Server, ShieldOff,
 } from 'lucide-react';
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
@@ -86,15 +86,6 @@ export default function Dashboard() {
             : 'Visão geral dos certificados emitidos.'
         }
       />
-
-      <div className="mb-6 rounded-xl border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-800 dark:text-yellow-300">
-        <div className="flex items-start gap-2">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>
-            Ambiente de <strong>teste / desenvolvimento</strong>. Não use esta CA como PKI de produção sem hardening adicional.
-          </p>
-        </div>
-      </div>
 
       <div className="mb-6 grid grid-cols-12 gap-6">
         <Card className="col-span-full">

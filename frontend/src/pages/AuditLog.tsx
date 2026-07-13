@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, History } from 'lucide-react';
 import {
@@ -7,10 +6,9 @@ import {
 } from '@/components/ui';
 import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
-import { api, ApiError } from '@/lib/api';
+import { api, auditApiErrorMessage } from '@/lib/api';
 import { auditEventTone, formatAuditDetail } from '@/lib/audit';
 import { formatDate, truncateMiddle } from '@/lib/utils';
-import { toast } from 'sonner';
 
 const REFRESH_MS = 30_000;
 const PAGE_LIMIT = 100;
@@ -22,18 +20,10 @@ export default function AuditLog() {
     refetchInterval: REFRESH_MS,
   });
 
-  useEffect(() => {
-    if (query.error) {
-      const msg = query.error instanceof ApiError
-        ? query.error.message
-        : 'Falha ao carregar o registro de auditoria';
-      toast.error(msg);
-    }
-  }, [query.error]);
-
   const entries = query.data?.entries ?? null;
   const loading = query.isLoading;
   const isError = query.isError;
+  const errorMessage = isError ? auditApiErrorMessage(query.error) : null;
 
   return (
     <div>
@@ -63,7 +53,7 @@ export default function AuditLog() {
             <EmptyState
               icon={AlertTriangle}
               title="Não foi possível carregar os eventos"
-              description="Verifique a conexão com a API e tente novamente. A página atualiza automaticamente a cada 30 segundos."
+              description={errorMessage ?? 'Verifique a conexão com a API e tente novamente.'}
               tone="warning"
               compact
             />
@@ -89,13 +79,11 @@ export default function AuditLog() {
                         {row.event_type}
                       </Badge>
                     </TD>
-                    <TD className="font-mono text-xs text-secondary">
-                      {row.actor ?? '—'}
-                    </TD>
+                    <TD className="font-mono text-xs">{row.actor ?? '—'}</TD>
                     <TD className="font-mono text-xs">
                       {row.serial ? truncateMiddle(row.serial, 18) : '—'}
                     </TD>
-                    <TD className="max-w-md truncate text-xs text-secondary">
+                    <TD className="max-w-xs truncate text-xs text-secondary">
                       {formatAuditDetail(row)}
                     </TD>
                   </TR>

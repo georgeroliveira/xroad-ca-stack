@@ -4,6 +4,16 @@ Operational lessons accumulated while iterating on the X-Road CA Docker stack. R
 
 ---
 
+## NEW LESSON: Audit page 404 after frontend-only rebuild
+
+**Trigger:** UI showed toast "Not Found" on Registro de auditoria while HealthIndicator said "API saudável"
+**Root cause:** `/health` exists on older ca-api images, but `GET /api/v1/audit-log` was added later. Rebuilding only `frontend` leaves a stale API that returns FastAPI `{"error":"Not Found"}`.
+**Fix:** Rebuild/recreate `ca-api` after pull; frontend maps 404/Not Found to contextual PT-BR and stops toasting the raw English string.
+**Rule:** ALWAYS rebuild `ca-api` when deploying features that depend on new API routes. NEVER assume a healthy `/health` means every `/api/v1/*` route is present. NEVER surface raw English FastAPI "Not Found" in operator UI — map to contextual PT-BR.
+**Files:** `api/src/routes/audit.py`, `frontend/src/lib/api.ts` (`auditApiErrorMessage`), `frontend/src/pages/AuditLog.tsx`
+
+---
+
 ## NEW LESSON: TypeScript project references require composite + emit
 
 **Trigger:** docker-compose build failed at frontend with TS6306 / TS6310

@@ -23,6 +23,42 @@ export class UnauthorizedError extends ApiError {
   }
 }
 
+/**
+ * Map API failures to operator-facing PT-BR copy.
+ * FastAPI unmatched routes often return the raw English "Not Found".
+ */
+export function humanizeApiError(err: unknown, fallback: string): string {
+  if (!(err instanceof ApiError)) return fallback;
+  if (err.status === 401) return 'Sessão expirada. Faça login novamente.';
+  if (err.status === 403) return 'Acesso negado para esta operação.';
+  if (err.status === 404 || /^not found$/i.test(err.message.trim())) {
+    return 'Recurso não encontrado nesta versão da API. Se o problema persistir, reconstrua o serviço ca-api.';
+  }
+  if (err.status === 502 || err.status === 503 || err.status === 504) {
+    return 'API temporariamente indisponível. Tente novamente em instantes.';
+  }
+  if (/^HTTP \d+$/.test(err.message) || /^[A-Za-z][A-Za-z0-9 _-]*$/.test(err.message)) {
+    // Prefer known PT fallbacks when the server message is terse English.
+    if (/^(unauthorized|forbidden|bad request|internal server error)$/i.test(err.message)) {
+      return fallback;
+    }
+  }
+  return err.message || fallback;
+}
+
+/**
+ * Specialized copy when GET /api/v1/audit-log is missing (stale ca-api image).
+ */
+export function auditApiErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && (err.status === 404 || /^not found$/i.test(err.message.trim()))) {
+    return (
+      'O endpoint /api/v1/audit-log não está disponível no ca-api em execução. '
+      + 'Reconstrua e reinicie o serviço ca-api (não basta atualizar só o frontend).'
+    );
+  }
+  return humanizeApiError(err, 'Falha ao carregar o registro de auditoria');
+}
+
 interface CallOpts extends Omit<RequestInit, 'body'> {
   body?: BodyInit;
   /** When true, omit the X-API-Key header (used by /health). */
