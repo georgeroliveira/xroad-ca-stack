@@ -1,6 +1,6 @@
-import { Chart, Tooltip } from 'chart.js';
+import { Chart, Legend, Tooltip } from 'chart.js';
 
-Chart.register(Tooltip);
+Chart.register(Tooltip, Legend);
 
 Chart.defaults.font.family = '"Inter", system-ui, sans-serif';
 Chart.defaults.font.weight = 500;
