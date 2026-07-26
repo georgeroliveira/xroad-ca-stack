@@ -899,3 +899,142 @@ is part of the public API and not chained with mutation), and both
 | `tasks/lessons.md` | New lesson appended. |
 | `BUGFIX_REPORT.md` | This entry appended. |
 
+---
+
+## 2026-07-26 — CA cannot issue certificates with an IP SAN
+
+### Bug
+
+The X-Road Central Server (10.70.4.93) could not serve the Global
+Configuration over HTTPS. The Security Server reported:
+
+```
+Erro de E/S - (certificate_unknown) No subject alternative names present
+```
+
+The anchor addresses the Central Server by literal IP
+(`https://10.70.4.93/internalconf`); there is no DNS in the environment
+and the whole GDF federation is IP-addressed (10.70.4.21, .75, .104,
+.93). The HTTP endpoint kept working, so the outage was partial.
+
+Underneath the X-Road symptom: `POST /api/v1/sign` with `profile=auth`
+fails for **any** CSR carrying an IP SAN. `openssl ca` aborts while
+loading the extension section from the generated `-extfile`.
+
+### Root cause
+
+`extract_subject_alt_name()` reads the **textual** output of
+`openssl req -text -noout` and returns the SAN line verbatim.
+`build_auth_san_override()` then interpolates that string straight into
+the `subjectAltName =` directive of the extfile.
+
+The two OpenSSL grammars disagree on how an IP SAN is spelled:
+
+| Context | Spelling |
+|---|---|
+| `openssl req -text` output (human-readable) | `IP Address:10.70.4.93` |
+| `x509v3_config` extension file (machine-parsed) | `IP:10.70.4.93` |
+
+So the extfile received `subjectAltName = IP Address:10.70.4.93`, which
+is not valid config syntax, and `openssl ca` refused the section.
+
+DNS SANs were never affected: `DNS:` is spelled identically in both
+renderings, which is why the defect stayed hidden — every CSR issued
+until now used DNS names or no SAN at all.
+
+This is the same *class* of defect as the 2026-05-06 entry
+"Auth-with-SAN extfile rejected by `openssl ca`" in the same function:
+values copied verbatim from a context with a different grammar. That
+one was about SKI/AKI; this one is about the SAN value itself.
+
+### Fix
+
+One normalization at the top of `build_auth_san_override()`, applied
+identically to **both** copies of the script:
+
+```diff
+ def build_auth_san_override(san):
+     """Inline OpenSSL extensions section used when auth CSR has SAN."""
++    # openssl req -text renderiza SAN de IP como "IP Address:x.x.x.x",
++    # sintaxe inválida em config OpenSSL (exige "IP:"). Sem esta
++    # normalização, openssl ca aborta ao carregar a seção de extensões.
++    san = san.replace("IP Address:", "IP:")
+     return (
+         "[ extensions_auth ]\n"
+```
+
+`extract_subject_alt_name()` was deliberately left alone: it mirrors the
+upstream `sign_req.sh` reading strategy, and narrowing the fix to the
+consumer keeps the blast radius at one line.
+
+### Why both copies
+
+`sign.py` exists twice in this repo as byte-identical files feeding two
+different images:
+
+| Source | Dockerfile | Image | Role |
+|---|---|---|---|
+| `api/scripts/sign.py` | `api/Dockerfile:70` | `ca-api` | **the actual signer** — `src/ca_operations.py` runs `python3 /usr/local/bin/sign.py <profile>` in this container |
+| `ca/scripts/sign.py` | `ca/Dockerfile:28` | `ca` | same path, separate copy |
+
+Both land at `/usr/local/bin/sign.py`, so inspecting the *destination*
+path cannot tell them apart. Patching only `ca/scripts/sign.py` would
+have rebuilt `ca-api` with an unfixed script.
+
+### Evidence
+
+Pre-patch behaviour, reproduced by loading the HEAD version of the
+script and calling the function directly:
+
+```
+PRE-PATCH  -> 'subjectAltName = IP Address:10.70.4.93'
+assert IP: -> False
+```
+
+Post-patch, `pytest`:
+
+```
+tests/unit/test_sign_script.py ......                          [100%]
+============================== 68 passed in 3.88s ==============================
+```
+
+New coverage in `api/tests/unit/test_sign_script.py`: DNS-only SAN
+unchanged, IP-only normalized, mixed SAN, multiple IPs, auth extension
+profile preserved, plus a digest guard asserting the two script copies
+stay byte-identical.
+
+### Operator validation (pending — must run on the server)
+
+Not executed in this commit: it was prepared on a Windows workstation
+with no Docker daemon. To be run on AWSXSEG-GDF-CA-01:
+
+```bash
+docker compose build ca-api
+docker compose up -d ca-api
+docker compose exec -T ca-api grep -n "IP Address" /usr/local/bin/sign.py   # must match
+
+openssl req -newkey rsa:2048 -nodes -keyout /tmp/t.key -out /tmp/t.csr \
+  -subj "/C=BR/O=GDF/CN=10.70.4.93" -addext "subjectAltName=IP:10.70.4.93"
+
+curl -sS -X POST http://localhost:8888/api/v1/sign \
+  -H "X-API-Key: $API_KEY" -F "profile=auth" -F "csr=@/tmp/t.csr" > /tmp/t.json
+
+python3 -c 'import json;print(json.load(open("/tmp/t.json"))["certificate"])' > /tmp/t.crt
+openssl x509 -in /tmp/t.crt -noout -ext subjectAltName -ext extendedKeyUsage
+```
+
+Gate: output must contain `IP Address:10.70.4.93` **and**
+`TLS Web Server Authentication`. Then revoke the test certificate — it
+consumes serial `0E`, which is not recyclable.
+
+### Files touched
+
+| Path | Change |
+|---|---|
+| `api/scripts/sign.py` | `build_auth_san_override()`: SAN normalization + explanatory comment (4 lines). This is the copy `ca-api` executes. |
+| `ca/scripts/sign.py` | Identical change, preserving the byte-for-byte invariant between the two copies. |
+| `api/tests/unit/test_sign_script.py` | New — 6 tests covering SAN normalization and copy divergence. |
+| `tasks/lessons.md` | Two lessons appended. |
+| `tasks/todo.md` | Debt registered: consolidate the duplicated `sign.py`. |
+| `BUGFIX_REPORT.md` | This entry appended. |
+

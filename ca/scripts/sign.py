@@ -82,6 +82,10 @@ def extract_subject_alt_name(csr_path):
 
 def build_auth_san_override(san):
     """Inline OpenSSL extensions section used when auth CSR has SAN."""
+    # openssl req -text renderiza SAN de IP como "IP Address:x.x.x.x",
+    # sintaxe inválida em config OpenSSL (exige "IP:"). Sem esta
+    # normalização, openssl ca aborta ao carregar a seção de extensões.
+    san = san.replace("IP Address:", "IP:")
     return (
         "[ extensions_auth ]\n"
         "subjectKeyIdentifier = hash\n"

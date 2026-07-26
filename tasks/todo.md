@@ -122,3 +122,65 @@ Inspiração estrutural: sidebar wash, cards `rounded-xl` + `shadow-xs`, grid 12
 ### Escopo confirmado
 
 `git diff --name-only` restrito a `frontend/**`, `tasks/todo.md`, `ARCHITECTURE.md` (+ alterações pré-existentes do usuário fora deste escopo, ex. `CLAUDE.md`, não tocadas intencionalmente nesta entrega).
+
+---
+
+# Dívidas técnicas registradas
+
+## DÉBITO: consolidar as duas cópias de `sign.py` (e `revoke.py`) em fonte única
+
+**Registrado em:** 2026-07-26, durante a correção do SAN de IP (ver `BUGFIX_REPORT.md`).
+**Status:** aberto — NÃO implementar sem planejamento próprio.
+
+### Problema
+
+`sign.py` e `revoke.py` existem duas vezes no repositório, byte-idênticos,
+alimentando imagens diferentes pelo mesmo caminho de destino:
+
+| Fonte | Dockerfile | Imagem | Papel |
+|---|---|---|---|
+| `api/scripts/sign.py` | `api/Dockerfile:70` | `ca-api` | **assinador real** — `src/ca_operations.py` executa `python3 /usr/local/bin/sign.py <profile>` |
+| `ca/scripts/sign.py` | `ca/Dockerfile:28` (`COPY scripts/`) | `ca`, `crl-updater` | cópia separada, mesmo destino |
+
+Como os dois destinos são `/usr/local/bin/sign.py`, inspecionar o container
+não distingue as origens. Toda correção precisa ser aplicada nas duas cópias
+ou as imagens divergem silenciosamente. Já custou um diagnóstico errado nesta
+tarefa (ver lição "Never infer a file's origin from its destination path").
+
+Mitigação provisória em vigor: `api/tests/unit/test_sign_script.py::test_both_sign_script_copies_are_identical`
+compara o SHA-256 das duas cópias e quebra a suíte se divergirem. Isso detecta
+o drift, mas não elimina a duplicação. `SECURITY_AUDIT.md:340` já sinalizava a duplicação.
+
+### Verificação: `ca/scripts/sign.py` é código morto?
+
+**Evidência levantada (read-only, 2026-07-26) — indica que sim:**
+
+- O único invocador de `sign.py` em todo o repositório é
+  `api/src/ca_operations.py`, que roda **dentro do `ca-api`** e usa a cópia
+  de `api/scripts/`.
+- Do lado `ca`, nenhum caller: `ca/entrypoint.sh`, `ca/init.sh` e
+  `ca/scripts/crl-updater.sh` não referenciam `sign.py` nem `revoke.py`.
+  `entrypoint.sh` termina em `tail -f /dev/null`.
+- O serviço `crl-updater` também constrói de `./ca`, mas seu entrypoint é
+  `/usr/local/bin/crl-updater.sh` — ou seja, **o diretório `ca/scripts/`
+  continua necessário por causa do `crl-updater.sh`**; apenas `sign.py` e
+  `revoke.py` é que parecem mortos ali.
+
+**Ressalva:** "sem caller no repositório" não é o mesmo que "inalcançável".
+Um operador ainda pode rodar `docker compose exec ca python3 /usr/local/bin/sign.py`
+manualmente — que é exatamente o caminho proibido que gerou o certificado
+órfão de serial `0D` (assinado fora da API, ausente do PostgreSQL). Remover
+as cópias do lado `ca` fecharia essa porta, o que é argumento a favor.
+
+### Opções a avaliar (não decididas)
+
+1. `api/Dockerfile` passa a `COPY ca/scripts/sign.py` e remove-se `api/scripts/`
+   (fonte única em `ca/`). O build context do `ca-api` já é a raiz do repo
+   (`context: .`), então isso funciona sem mudar o compose.
+2. O inverso: fonte única em `api/scripts/`, e `ca/Dockerfile` deixa de copiar
+   `sign.py`/`revoke.py` — coerente com "quem assina é o `ca-api`" e com o
+   fechamento da porta de assinatura manual.
+3. Extrair para um pacote Python compartilhado, instalado nas duas imagens.
+
+Confirmar antes: se algum runbook, script de operação (`xroad-ca.sh`) ou
+procedimento manual documentado depende de `sign.py` dentro do container `ca`.

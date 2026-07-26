@@ -51,3 +51,38 @@ Operational lessons accumulated while iterating on the X-Road CA Docker stack. R
 **Fix:** Use `if "key" in headers: del headers["key"]` instead of `.pop("key", None)`.
 **Rule:** NEVER call dict-only methods (.pop, .popitem, .setdefault) on Starlette MutableHeaders. Use the supported in/del pattern.
 **Files:** api/src/middleware.py
+
+---
+
+## NEW LESSON: Keep audit evidence scoped to the selected repository
+
+**Trigger:** User clarified that the disputed audit findings came from `C:\Projetos\trust-evidence-stack`, while the active task and validation were running against `C:\Projetos\xroad-ca-stack`.
+**Root cause:** Findings that were absent from the active repository were labelled as generally false instead of being classified as not applicable to the selected target. The two repositories share ancestry but have diverged: `xroad-ca-stack` uses FastAPI, while `trust-evidence-stack` migrated relevant services to Go.
+**Fix:** Treat `C:\Projetos\xroad-ca-stack` as the formal target of this task and qualify cross-repository statements by repository. Require an explicit target switch before validating or prescribing changes in `trust-evidence-stack`.
+**Rule:** ALWAYS state the repository target before an audit and attach every finding to that repository. NEVER convert "not present in the active repository" into "false in another repository" without inspecting that repository.
+**Files:** `tasks/lessons.md`; audit responses concerning `xroad-ca-stack` and `trust-evidence-stack`
+
+---
+
+## NEW LESSON: Never infer a file's origin from its destination path in a container
+
+**Trigger:** Task briefing stated "ca-api builds from ca/scripts/sign.py, therefore ca-api is the rebuild target", based on having verified that `/usr/local/bin/sign.py` was identical in both the `ca` and `ca-api` containers. Pre-flight showed `api/Dockerfile:70` copies `api/scripts/sign.py` instead. Patching only `ca/scripts/sign.py` would have rebuilt `ca-api` with an unfixed script and failed the empirical gate.
+**Root cause:** `sign.py` exists twice in the repo as byte-identical files feeding two different images, both landing at the same destination path `/usr/local/bin/sign.py`. Observing that the destination is identical across containers is consistent with **two** different hypotheses — a single shared source, or duplicated byte-identical sources. The observation does not discriminate between them, so it cannot support a conclusion about origin.
+**Fix:** Read the `COPY` directives in the Dockerfile that builds the target image before choosing where to patch. Applied the fix to both `api/scripts/sign.py` and `ca/scripts/sign.py`, preserving the byte-identity invariant, and added a digest assertion in `api/tests/unit/test_sign_script.py` so future divergence fails the suite.
+**Rule:** NEVER infer the origin of a file from its destination path in a container. `find / -name X` showing an identical path in two containers is consistent with both a single source and byte-identical duplicated sources. ALWAYS confirm which `COPY` in the Dockerfile feeds the destination before deciding where to apply a patch.
+**Files:** `api/Dockerfile:70` → `api/scripts/sign.py` (the copy `ca-api` executes, via `api/src/ca_operations.py`); `ca/Dockerfile:28` → `ca/scripts/sign.py` (separate source); guard in `api/tests/unit/test_sign_script.py`
+
+---
+
+## NEW LESSON: OpenSSL's textual output is not OpenSSL config syntax
+
+**Trigger:** CA could not issue any certificate with an IP SAN; `openssl ca` aborted while loading the extension section. Blocked the Central Server TLS certificate (10.70.4.93), whose anchor references the host by literal IP.
+**Root cause:** `extract_subject_alt_name()` reads the human-readable output of `openssl req -text` and `build_auth_san_override()` interpolates that string verbatim into the `subjectAltName =` directive of the `-extfile`. The two grammars diverge: `openssl req -text` prints `IP Address:10.70.4.93`, while `x509v3_config` requires `IP:10.70.4.93`. DNS SANs hid the defect for months because `DNS:` is spelled identically in both renderings.
+**Fix:** Normalize `"IP Address:"` → `"IP:"` as the first statement of `build_auth_san_override()`, in both copies of the script.
+**Rule:** NEVER copy OpenSSL textual output directly into an OpenSSL configuration file — the two grammars diverge (`IP Address:` vs `IP:`). ALWAYS normalize at the boundary between a human-readable renderer and a machine parser, and test the normalization against a case where the two spellings differ (an IP SAN, not a DNS SAN).
+**Files:** `ca/scripts/sign.py:build_auth_san_override`, `api/scripts/sign.py:build_auth_san_override`; regression tests in `api/tests/unit/test_sign_script.py`
+
+## CHANGELOG
+
+- 2026-07-24: Added repository-scope lesson after cross-repository audit findings were misclassified.
+- 2026-07-26: Added file-origin lesson after a briefing misidentified which `sign.py` feeds the `ca-api` image; added OpenSSL grammar lesson after IP SAN issuance was found broken.
