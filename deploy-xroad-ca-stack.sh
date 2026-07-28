@@ -11,10 +11,6 @@ umask 027
 declare -r STACK_VERSION="1.0.0"
 declare -ra UBUNTU_SUPPORTED_VERSIONS=(24.04 26.04)
 
-<<<<<<< HEAD
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-declare -r PROJECT_DIR="${SCRIPT_DIR}"
-=======
 # Diretório absoluto onde este script está localizado.
 # Isso evita dependência de um caminho fixo como /opt/xroad-ca-stack.
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
@@ -22,7 +18,6 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -
 
 declare -r SCRIPT_DIR
 declare -r PROJECT_DIR="${XROAD_CA_PROJECT_DIR:-$SCRIPT_DIR}"
->>>>>>> 83fa505 (ajuste no script de deploy da ca)
 declare -r ENV_FILE="${PROJECT_DIR}/.env"
 declare -r ENV_EXAMPLE="${PROJECT_DIR}/.env.example"
 declare -r COMPOSE_FILE="${PROJECT_DIR}/docker-compose.yml"
