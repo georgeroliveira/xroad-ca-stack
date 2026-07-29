@@ -36,7 +36,7 @@
 
 UPDATE certificates
    SET serial = '0' || serial
- WHERE length(serial) % 2 = 1
+ WHERE mod(length(serial), 2) = 1
    AND serial ~ '^[0-9A-Fa-f]+$'
    AND NOT EXISTS (
        SELECT 1
@@ -47,5 +47,5 @@ UPDATE certificates
 UPDATE audit_log
    SET serial = '0' || serial
  WHERE serial IS NOT NULL
-   AND length(serial) % 2 = 1
+   AND mod(length(serial), 2) = 1
    AND serial ~ '^[0-9A-Fa-f]+$';
