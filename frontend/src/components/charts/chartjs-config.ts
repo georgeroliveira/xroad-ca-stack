@@ -21,6 +21,8 @@ export const CHART_COLORS = {
   accent: '#2eb55f',
   valid: '#2eb55f',
   revoked: '#ff5656',
+  /** Suspenso (certificateHold) — reversível, por isso âmbar e não vermelho. */
+  held: '#f59e0b',
   slate: '#6b7280',
   text: '#9ca3af',
   grid: '#e5e7eb',

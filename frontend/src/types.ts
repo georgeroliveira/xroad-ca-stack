@@ -1,10 +1,22 @@
 export type Profile = 'auth' | 'sign';
-export type CertStatus = 'valid' | 'revoked';
+/** `hold` is RFC 5280 certificateHold: revoked, but reversible via unhold. */
+export type CertStatus = 'valid' | 'revoked' | 'hold';
+
+/** RFC 5280 reason codes the API accepts on revoke. */
+export type RevocationReason =
+  | 'unspecified'
+  | 'keyCompromise'
+  | 'cACompromise'
+  | 'affiliationChanged'
+  | 'superseded'
+  | 'cessationOfOperation'
+  | 'certificateHold';
 
 export interface Stats {
   total_certificates: number;
   valid_certificates: number;
   revoked_certificates: number;
+  held_certificates: number;
   auth_certificates: number;
   sign_certificates: number;
 }
@@ -16,6 +28,7 @@ export interface CertificateSummary {
   subject: string;
   issued_at: string | null;
   revoked_at: string | null;
+  reason: RevocationReason | null;
   not_before: string | null;
   not_after: string | null;
 }
@@ -34,8 +47,9 @@ export interface SignResponse {
 }
 
 export interface RevokeResponse {
-  status: 'revoked';
+  status: CertStatus;
   serial: string;
+  reason: RevocationReason | null;
 }
 
 export interface ListResponse {

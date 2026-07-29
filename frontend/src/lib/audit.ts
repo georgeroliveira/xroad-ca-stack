@@ -4,8 +4,13 @@ type BadgeTone = 'gray' | 'green' | 'red' | 'yellow';
 
 export function auditEventTone(eventType: string): BadgeTone {
   if (eventType === 'cert_revoked') return 'red';
-  if (eventType === 'csr_validation_failed') return 'yellow';
-  if (eventType === 'cert_signed' || eventType === 'ca_initialized') return 'green';
+  // Suspensão é reversível; a retomada devolve o certificado ao estado válido.
+  if (eventType === 'cert_held' || eventType === 'csr_validation_failed') return 'yellow';
+  if (
+    eventType === 'cert_signed'
+    || eventType === 'cert_unheld'
+    || eventType === 'ca_initialized'
+  ) return 'green';
   return 'gray';
 }
 

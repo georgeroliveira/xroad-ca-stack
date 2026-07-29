@@ -1,8 +1,8 @@
 import type {
   AuditLogListResponse, AuditLogParams,
   CertificateDetail, HealthResponse, ListParams, ListResponse,
-  Profile, RevokeResponse, SetupInitializeRequest, SetupInitializeResponse,
-  SetupStatus, SignResponse, Stats,
+  Profile, RevocationReason, RevokeResponse, SetupInitializeRequest,
+  SetupInitializeResponse, SetupStatus, SignResponse, Stats,
 } from '@/types';
 
 // Empty default => same-origin paths (resolved by the frontend nginx proxy
@@ -134,8 +134,16 @@ export const api = {
     return call<SignResponse>('/api/v1/sign', { method: 'POST', body: fd });
   },
 
-  revokeCertificate: (serial: string) =>
-    call<RevokeResponse>(`/api/v1/revoke/${encodeURIComponent(serial)}`, { method: 'POST' }),
+  /** Omit `reason` for RFC 5280 unspecified; `certificateHold` suspends. */
+  revokeCertificate: (serial: string, reason?: RevocationReason) =>
+    call<RevokeResponse>(`/api/v1/revoke/${encodeURIComponent(serial)}`, {
+      method: 'POST',
+      ...(reason ? { body: JSON.stringify({ reason }) } : {}),
+    }),
+
+  /** Lift a certificateHold, returning the certificate to valid. */
+  unholdCertificate: (serial: string) =>
+    call<RevokeResponse>(`/api/v1/unhold/${encodeURIComponent(serial)}`, { method: 'POST' }),
 
   listAuditLog: (params: AuditLogParams = {}) => {
     const sp = new URLSearchParams();
