@@ -1,3 +1,6 @@
+> **OBRIGATÓRIO:** antes de qualquer implementação, executar a skill
+> `.claude/skills/architecture-first/SKILL.md` e emitir a saída padronizada dela.
+
 # Project: X-Road CA Docker Stack
 
 ## SESSION START PROTOCOL
