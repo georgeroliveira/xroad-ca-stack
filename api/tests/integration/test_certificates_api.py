@@ -37,6 +37,7 @@ def test_stats_empty(client: TestClient) -> None:
         "total_certificates": 0,
         "valid_certificates": 0,
         "revoked_certificates": 0,
+        "held_certificates": 0,
         "auth_certificates": 0,
         "sign_certificates": 0,
     }

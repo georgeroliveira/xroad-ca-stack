@@ -31,6 +31,7 @@ def test_full_lifecycle(
         "total_certificates": 1,
         "valid_certificates": 1,
         "revoked_certificates": 0,
+        "held_certificates": 0,
         "auth_certificates": 1,
         "sign_certificates": 0,
     }
@@ -46,7 +47,11 @@ def test_full_lifecycle(
          patch("src.ca_operations.Path.is_file", return_value=True):
         rev_res = client.post(f"/api/v1/revoke/{serial}")
     assert rev_res.status_code == 200
-    assert rev_res.json() == {"status": "revoked", "serial": serial}
+    assert rev_res.json() == {
+        "status": "revoked",
+        "serial": serial,
+        "reason": "unspecified",
+    }
 
     # 5. Stats now show 1 revoked.
     stats2 = client.get("/api/v1/stats").json()
@@ -84,4 +89,8 @@ def test_revoke_already_revoked_is_idempotent(
 
     assert first.status_code == 200
     assert second.status_code == 200
-    assert second.json() == {"status": "revoked", "serial": serial}
+    assert second.json() == {
+        "status": "revoked",
+        "serial": serial,
+        "reason": "unspecified",
+    }

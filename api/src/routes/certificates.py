@@ -19,16 +19,20 @@ from sqlmodel import Session, select
 from ..auth import require_api_key
 from ..ca_operations import (
     parse_certificate, revoke_serial, serial_to_hex, sign_csr, to_naive_utc,
+    unhold_serial,
 )
 from ..config import Settings, get_settings
 from ..csr_validator import validate_csr
 from ..db import get_session
 from ..exceptions import CertificateNotFoundError, CSRValidationError
 from ..logging_config import get_logger
-from ..models import AuditLog, Certificate, CertificateProfile, CertificateStatus
+from ..models import (
+    AuditLog, Certificate, CertificateProfile, CertificateStatus,
+    RevocationReason,
+)
 from ..routes.metrics import certs_revoked, certs_signed, sign_duration
 from ..schemas import (
-    CertificateResponse, CertificatesListResponse, RevokeResponse,
+    CertificateResponse, CertificatesListResponse, RevokeRequest, RevokeResponse,
 )
 
 logger = get_logger(__name__)
@@ -170,39 +174,133 @@ async def sign_certificate(
 #  POST /api/v1/revoke/{serial}                                               #
 # --------------------------------------------------------------------------- #
 
+def _resolve_reason(
+    body: RevokeRequest | None,
+    query_reason: RevocationReason | None,
+) -> RevocationReason:
+    """Pick the reason out of the two channels callers may use.
+
+    A JSON body suits the admin UI; a query parameter suits curl and the
+    smoke test. Supporting both is fine — silently preferring one when
+    they disagree is not, so that is a 400.
+    """
+    body_reason = body.reason if body is not None else None
+    if (
+        body_reason is not None
+        and query_reason is not None
+        and body_reason != query_reason
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Conflicting revocation reason: body says '{body_reason.value}', "
+                f"query string says '{query_reason.value}'"
+            ),
+        )
+    return body_reason or query_reason or RevocationReason.unspecified
+
+
 @router.post("/revoke/{serial}", response_model=RevokeResponse)
 def revoke_certificate(
     serial: str,
     request: Request,
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    body: RevokeRequest | None = None,
+    query_reason: Annotated[
+        RevocationReason | None,
+        Query(alias="reason", description="RFC 5280 reason code."),
+    ] = None,
 ) -> RevokeResponse:
-    """Revoke an issued certificate by serial."""
+    """Revoke an issued certificate by serial, with an optional reason.
+
+    ``certificateHold`` suspends instead of revoking: the certificate is
+    revoked in the CRL and OCSP, but ``POST /unhold/{serial}`` brings it
+    back. A held certificate can still be escalated to a permanent reason.
+    """
     cert = session.exec(select(Certificate).where(Certificate.serial == serial)).first()
     if cert is None:
         raise CertificateNotFoundError(serial)
-    if cert.status == CertificateStatus.revoked:
-        # Idempotent — return the existing state.
-        return RevokeResponse(status="revoked", serial=serial)
 
-    revoke_serial(serial, settings=settings)
+    reason = _resolve_reason(body, query_reason)
+    target = (
+        CertificateStatus.hold
+        if reason == RevocationReason.certificateHold
+        else CertificateStatus.revoked
+    )
 
-    cert.status = CertificateStatus.revoked
+    # Permanent revocation is final, and re-holding a held certificate is
+    # a no-op — both return the state as it stands.
+    if cert.status == CertificateStatus.revoked or cert.status == target:
+        return RevokeResponse(status=cert.status, serial=serial, reason=cert.reason)
+
+    revoke_serial(serial, reason=reason, settings=settings)
+
+    cert.status = target
+    cert.reason = reason
     cert.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    event = "cert_held" if target == CertificateStatus.hold else "cert_revoked"
     session.add(cert)
     session.add(
         AuditLog(
-            event_type="cert_revoked",
+            event_type=event,
+            serial=serial,
+            details={"client_ip": _client_ip(request), "reason": reason.value},
+        )
+    )
+    session.commit()
+
+    certs_revoked.inc()
+    logger.info(event, serial=serial, reason=reason.value)
+
+    return RevokeResponse(status=target, serial=serial, reason=reason)
+
+
+# --------------------------------------------------------------------------- #
+#  POST /api/v1/unhold/{serial}                                               #
+# --------------------------------------------------------------------------- #
+
+@router.post("/unhold/{serial}", response_model=RevokeResponse)
+def unhold_certificate(
+    serial: str,
+    request: Request,
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> RevokeResponse:
+    """Lift a certificateHold, returning the certificate to valid."""
+    cert = session.exec(select(Certificate).where(Certificate.serial == serial)).first()
+    if cert is None:
+        raise CertificateNotFoundError(serial)
+    if cert.status == CertificateStatus.valid:
+        # Idempotent — nothing to lift.
+        return RevokeResponse(status=cert.status, serial=serial)
+    if cert.status == CertificateStatus.revoked:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Certificate {serial} is permanently revoked; only a "
+                f"certificateHold can be lifted"
+            ),
+        )
+
+    unhold_serial(serial, settings=settings)
+
+    cert.status = CertificateStatus.valid
+    cert.reason = None
+    cert.revoked_at = None
+    session.add(cert)
+    session.add(
+        AuditLog(
+            event_type="cert_unheld",
             serial=serial,
             details={"client_ip": _client_ip(request)},
         )
     )
     session.commit()
 
-    certs_revoked.inc()
-    logger.info("cert_revoked", serial=serial)
+    logger.info("cert_unheld", serial=serial)
 
-    return RevokeResponse(status="revoked", serial=serial)
+    return RevokeResponse(status=CertificateStatus.valid, serial=serial)
 
 
 # --------------------------------------------------------------------------- #
@@ -271,6 +369,7 @@ def get_certificate(
         certificate=pem,
         issued_at=row.issued_at,
         revoked_at=row.revoked_at,
+        reason=row.reason,
         not_before=row.not_before,
         not_after=row.not_after,
     )

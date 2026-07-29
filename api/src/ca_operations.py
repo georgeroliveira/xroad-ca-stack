@@ -14,6 +14,7 @@ from cryptography import x509
 from .config import Settings, get_settings
 from .exceptions import CAOperationError
 from .logging_config import get_logger
+from .models import RevocationReason
 
 logger = get_logger(__name__)
 
@@ -74,29 +75,39 @@ def sign_csr(
     return result.stdout.decode("utf-8")
 
 
-def revoke_serial(serial: str, *, settings: Settings | None = None) -> None:
-    """Run revoke.py for the given serial. Raises ``CAOperationError`` on failure."""
+def _run_revoke_script(
+    args: list[str],
+    *,
+    serial: str,
+    action: str,
+    settings: Settings | None,
+) -> None:
+    """Invoke revoke.py with ``args``. Raises ``CAOperationError`` on failure.
+
+    ``action`` is only used to label logs and error messages ("Revocation",
+    "Hold removal"), so both entry points read sensibly in an incident.
+    """
     cfg = settings or get_settings()
     revoke_path = Path(cfg.revoke_script)
     if not revoke_path.is_file():
         logger.error("revoke_script_missing", path=str(revoke_path))
         raise CAOperationError(
-            "Revocation service is not configured correctly",
+            f"{action} service is not configured correctly",
             status_code=503,
             detail=f"revoke script missing: {revoke_path}",
         )
 
     try:
         result = subprocess.run(
-            ["python3", str(revoke_path), serial],
+            ["python3", str(revoke_path), *args],
             capture_output=True,
             timeout=cfg.subprocess_timeout_seconds,
             check=False,
         )
     except subprocess.TimeoutExpired:
-        logger.error("revoke_subprocess_timeout", serial=serial)
+        logger.error("revoke_subprocess_timeout", serial=serial, action=action)
         raise CAOperationError(
-            "Revocation timed out",
+            f"{action} timed out",
             status_code=504,
             detail="revoke.py exceeded the configured timeout",
         ) from None
@@ -106,14 +117,44 @@ def revoke_serial(serial: str, *, settings: Settings | None = None) -> None:
         logger.error(
             "revoke_subprocess_failed",
             serial=serial,
+            action=action,
             returncode=result.returncode,
             stderr=stderr[:1000],
         )
         raise CAOperationError(
-            "Revocation failed",
+            f"{action} failed",
             status_code=500,
             detail=stderr,
         )
+
+
+def revoke_serial(
+    serial: str,
+    *,
+    reason: RevocationReason = RevocationReason.unspecified,
+    settings: Settings | None = None,
+) -> None:
+    """Revoke a certificate, recording an RFC 5280 reason code.
+
+    ``certificateHold`` suspends rather than revokes: the certificate can
+    be brought back with :func:`unhold_serial`.
+    """
+    _run_revoke_script(
+        [serial, "--reason", reason.value],
+        serial=serial,
+        action="Revocation",
+        settings=settings,
+    )
+
+
+def unhold_serial(serial: str, *, settings: Settings | None = None) -> None:
+    """Lift a certificateHold, returning the certificate to valid."""
+    _run_revoke_script(
+        ["--unhold", serial],
+        serial=serial,
+        action="Hold removal",
+        settings=settings,
+    )
 
 
 # --------------------------------------------------------------------------- #

@@ -32,6 +32,7 @@ def get_stats(
     """
     valid_case = func.count().filter(Certificate.status == CertificateStatus.valid)
     revoked_case = func.count().filter(Certificate.status == CertificateStatus.revoked)
+    held_case = func.count().filter(Certificate.status == CertificateStatus.hold)
     auth_case = func.count().filter(Certificate.profile == CertificateProfile.auth)
     sign_case = func.count().filter(Certificate.profile == CertificateProfile.sign)
 
@@ -39,11 +40,12 @@ def get_stats(
         func.count().label("total"),
         valid_case.label("valid"),
         revoked_case.label("revoked"),
+        held_case.label("held"),
         auth_case.label("auth"),
         sign_case.label("sign"),
     )
     row = session.exec(stmt).one()
-    total, valid, revoked, auth_count, sign_count = row
+    total, valid, revoked, held, auth_count, sign_count = row
 
     certs_valid_gauge.set(valid)
 
@@ -51,6 +53,7 @@ def get_stats(
         total_certificates=total,
         valid_certificates=valid,
         revoked_certificates=revoked,
+        held_certificates=held,
         auth_certificates=auth_count,
         sign_certificates=sign_count,
     )
