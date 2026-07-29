@@ -22,10 +22,36 @@ class CertificateProfile(str, Enum):
 
 
 class CertificateStatus(str, Enum):
-    """Lifecycle state of an issued certificate."""
+    """Lifecycle state of an issued certificate.
+
+    ``hold`` is RFC 5280's certificateHold: the certificate is revoked in
+    index.txt and the CRL, and OCSP answers "revoked", but the decision is
+    reversible via the unhold endpoint. Everything else is permanent.
+    """
 
     valid = "valid"
     revoked = "revoked"
+    hold = "hold"
+
+
+class RevocationReason(str, Enum):
+    """RFC 5280 reason codes accepted when revoking.
+
+    Spelled as in the RFC's ASN.1 definition. ``revoke.py`` matches these
+    case-insensitively against OpenSSL's own spelling (``CACompromise``)
+    before passing them to ``openssl ca -crl_reason``.
+
+    ``removeFromCRL`` is absent on purpose — it only carries meaning in a
+    delta CRL; lifting a hold goes through the unhold endpoint instead.
+    """
+
+    unspecified = "unspecified"
+    keyCompromise = "keyCompromise"
+    cACompromise = "cACompromise"
+    affiliationChanged = "affiliationChanged"
+    superseded = "superseded"
+    cessationOfOperation = "cessationOfOperation"
+    certificateHold = "certificateHold"
 
 
 def _utc_now() -> datetime:
@@ -49,7 +75,10 @@ class Certificate(SQLModel, table=True):
     status: CertificateStatus = Field(default=CertificateStatus.valid, index=True)
     subject_dn: str | None = None
     issued_at: datetime = Field(default_factory=_utc_now, index=True)
+    # Set when the certificate leaves the valid state, by revocation or by
+    # hold; cleared again when a hold is lifted.
     revoked_at: datetime | None = None
+    reason: RevocationReason | None = Field(default=None, max_length=30)
     not_before: datetime | None = None
     not_after: datetime | None = None
     requester_ip: str | None = Field(default=None, max_length=45)

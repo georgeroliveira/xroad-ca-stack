@@ -260,6 +260,7 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
 const STATUS_LABEL: Record<string, string> = {
   valid: 'Válido',
   revoked: 'Revogado',
+  hold: 'Suspenso',
   expiring: 'Expirando',
 };
 
@@ -267,6 +268,8 @@ export function StatusBadge({ status }: { status: string }) {
   const tone: BadgeTone =
     status === 'valid' ? 'green' :
     status === 'revoked' ? 'red' :
+    // Suspenso é reversível — amarelo, não vermelho.
+    status === 'hold' ? 'yellow' :
     status === 'expiring' ? 'yellow' :
     'gray';
   return <Badge tone={tone}>{STATUS_LABEL[status] ?? status}</Badge>;

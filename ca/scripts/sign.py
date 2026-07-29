@@ -14,6 +14,7 @@ SAN.
 """
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,18 @@ CA_DIR = '/home/ca/CA'
 CA_CNF = os.path.join(CA_DIR, 'CA.cnf')
 LOCK_DIR = os.path.join(CA_DIR, 'lock')
 MAX_CSR_BYTES = 10000
+
+# Random serials: 16 bytes, top bit cleared -> 127 bits of entropy.
+# Well above the 64-bit floor CA/Browser Forum BR 7.1 asks for, and the
+# cleared top bit keeps the DER INTEGER positive without OpenSSL having
+# to prepend a 0x00 pad byte (so the encoded serial stays 16 octets).
+SERIAL_BYTES = 16
+
+# Certificate lifetime, in days. 1095 = 3 years. The CA used to hard-code
+# 7300 (20 years): long enough that a compromised key stays trusted well
+# past any realistic rotation, and past the CA's own certificate in some
+# deployments. Override per environment with CERT_VALIDITY_DAYS.
+DEFAULT_VALIDITY_DAYS = 1095
 
 
 def acquire_lock(timeout=30):
@@ -98,10 +111,68 @@ def build_auth_san_override(san):
     )
 
 
-def read_serial():
+def validity_days():
+    """Days to sign for, from CERT_VALIDITY_DAYS or the built-in default.
+
+    A malformed value is fatal rather than silently falling back: issuing
+    a certificate with an unintended lifetime is not something to
+    discover twenty years from now.
+    """
+    raw = os.environ.get('CERT_VALIDITY_DAYS', '').strip()
+    if not raw:
+        return DEFAULT_VALIDITY_DAYS
+
+    try:
+        days = int(raw)
+    except ValueError:
+        print(
+            f"ERROR: CERT_VALIDITY_DAYS must be an integer, got '{raw}'",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if days < 1:
+        print(
+            f"ERROR: CERT_VALIDITY_DAYS must be at least 1, got {days}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    return days
+
+
+def generate_serial():
+    """Return a fresh random serial as even-length uppercase hex.
+
+    Sequential serials (01, 02, ...) let anyone holding one certificate
+    enumerate the CA's output and make the issuance order public. A
+    random serial also adds entropy to the to-be-signed bytes, which is
+    what defeats chosen-prefix collision attacks on the signature hash.
+    """
+    while True:
+        raw = bytearray(secrets.token_bytes(SERIAL_BYTES))
+        raw[0] &= 0x7F
+        # Reject a leading zero byte. OpenSSL would keep it in the file
+        # name (newcerts/003F….pem), but the API re-derives the serial
+        # from the certificate's integer value, where it disappears —
+        # serial_to_hex() restores one nibble, not a whole octet. That
+        # mismatch is the bug migration 002 had to clean up.
+        if raw[0] != 0:
+            return bytes(raw).hex().upper()
+
+
+def write_serial(serial):
+    """Point the CA's serial file at `serial` before invoking openssl ca.
+
+    `openssl ca -rand_serial` would generate one too, but it bypasses the
+    serial file entirely, so the value we need for csr/<SERIAL>.csr and
+    newcerts/<SERIAL>.pem would not be knowable up front. Writing the
+    file keeps every path in this script agreeing on one serial, and
+    works on any OpenSSL. Callers must hold the CA lock.
+    """
     serial_path = os.path.join(CA_DIR, 'serial')
-    with open(serial_path, 'r') as fh:
-        return fh.read().strip()
+    with open(serial_path, 'w') as fh:
+        fh.write(f'{serial}\n')
 
 
 def sign(csr_data, profile):
@@ -125,13 +196,14 @@ def sign(csr_data, profile):
 
         acquire_lock()
         try:
-            serial = read_serial()
+            serial = generate_serial()
+            write_serial(serial)
             csr_path = normalize_csr(tmp_in.name, serial)
 
             cmd = [
                 'openssl', 'ca', '-batch', '-config', CA_CNF,
                 '-extensions', extension,
-                '-days', '7300',
+                '-days', str(validity_days()),
                 '-notext',
                 '-md', 'sha256',
                 '-in', csr_path,

@@ -16,8 +16,11 @@ import hashlib
 import importlib.util
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
+
+from src.ca_operations import serial_to_hex
 
 API_SIGN = Path(__file__).parents[2] / "scripts" / "sign.py"
 CA_SIGN = Path(__file__).parents[3] / "ca" / "scripts" / "sign.py"
@@ -90,6 +93,115 @@ def test_override_section_keeps_xroad_auth_profile(sign_module: ModuleType) -> N
     ) in result
     assert "extendedKeyUsage = clientAuth, serverAuth\n" in result
     assert "basicConstraints = CA:FALSE\n" in result
+
+
+# --------------------------------------------------------------------------- #
+#  generate_serial / write_serial — random serials                            #
+# --------------------------------------------------------------------------- #
+
+def test_serial_is_even_length_uppercase_hex(sign_module: ModuleType) -> None:
+    """OpenSSL's serial file only accepts an even number of hex digits."""
+    serial = sign_module.generate_serial()
+
+    assert len(serial) == 2 * sign_module.SERIAL_BYTES
+    assert len(serial) % 2 == 0
+    assert serial == serial.upper()
+    int(serial, 16)  # raises if it isn't hex
+
+
+def test_serial_carries_at_least_64_bits(sign_module: ModuleType) -> None:
+    """The floor we promise; the default is 16 bytes, i.e. 127 usable bits."""
+    assert sign_module.SERIAL_BYTES >= 8
+
+
+def test_serial_top_bit_is_clear(sign_module: ModuleType) -> None:
+    """Keeps the DER INTEGER positive without a 0x00 pad octet.
+
+    A serial with the high bit set encodes as 17 octets instead of 16
+    because DER has to prepend the pad; masking avoids that entirely.
+    """
+    for _ in range(200):
+        serial = sign_module.generate_serial()
+        value = int(serial, 16)
+
+        assert value > 0
+        assert value.bit_length() <= 8 * sign_module.SERIAL_BYTES - 1
+        assert int(serial[:2], 16) < 0x80
+
+
+def test_serial_survives_the_api_round_trip(sign_module: ModuleType) -> None:
+    """The name OpenSSL writes must equal what the API derives back.
+
+    sign.py names the file newcerts/<SERIAL>.pem from the string it
+    generated; the API stores serial_to_hex(cert.serial_number), derived
+    from the certificate's *integer* value. A leading zero octet would
+    survive in the first and vanish in the second — serial_to_hex only
+    restores a single nibble. That divergence is what broke revocation
+    before migration 002, so pin the invariant here.
+    """
+    for _ in range(500):
+        serial = sign_module.generate_serial()
+
+        assert serial_to_hex(int(serial, 16)) == serial
+
+
+def test_serials_do_not_repeat(sign_module: ModuleType) -> None:
+    """Sequential serials are exactly what this replaces."""
+    serials = {sign_module.generate_serial() for _ in range(500)}
+
+    assert len(serials) == 500
+
+
+def test_write_serial_round_trips(sign_module: ModuleType, tmp_path, monkeypatch) -> None:
+    """openssl ca reads the serial file; it must hold exactly what we generated."""
+    monkeypatch.setattr(sign_module, "CA_DIR", str(tmp_path))
+    serial = sign_module.generate_serial()
+
+    sign_module.write_serial(serial)
+
+    written = (tmp_path / "serial").read_text()
+    assert written == f"{serial}\n"
+    assert written.strip() == serial
+
+
+# --------------------------------------------------------------------------- #
+#  validity_days — CERT_VALIDITY_DAYS                                         #
+# --------------------------------------------------------------------------- #
+
+def test_default_validity_is_three_years(
+    sign_module: ModuleType, monkeypatch: Any,
+) -> None:
+    monkeypatch.delenv("CERT_VALIDITY_DAYS", raising=False)
+
+    assert sign_module.validity_days() == 1095
+
+
+def test_env_overrides_the_default(sign_module: ModuleType, monkeypatch: Any) -> None:
+    monkeypatch.setenv("CERT_VALIDITY_DAYS", "365")
+
+    assert sign_module.validity_days() == 365
+
+
+def test_blank_env_falls_back_to_the_default(
+    sign_module: ModuleType, monkeypatch: Any,
+) -> None:
+    """An unset variable in compose interpolates to an empty string."""
+    monkeypatch.setenv("CERT_VALIDITY_DAYS", "   ")
+
+    assert sign_module.validity_days() == 1095
+
+
+@pytest.mark.parametrize("value", ["abc", "3.5", "0", "-1", "1095 days"])
+def test_malformed_validity_is_fatal(
+    sign_module: ModuleType, monkeypatch: Any, value: str,
+) -> None:
+    """Better to refuse to sign than to issue an unintended lifetime."""
+    monkeypatch.setenv("CERT_VALIDITY_DAYS", value)
+
+    with pytest.raises(SystemExit) as exc:
+        sign_module.validity_days()
+
+    assert exc.value.code == 1
 
 
 # --------------------------------------------------------------------------- #

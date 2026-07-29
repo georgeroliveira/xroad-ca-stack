@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, FileText, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { Eye, FileText, RefreshCw, Search, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input,
@@ -12,8 +12,11 @@ import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
 import FormField from '@/components/FormField';
 import { api, ApiError } from '@/lib/api';
+import { isReversible, REVOCATION_REASONS } from '@/lib/revocation';
 import { formatDate, truncateMiddle } from '@/lib/utils';
-import type { CertificateSummary, CertStatus, Profile } from '@/types';
+import type {
+  CertificateSummary, CertStatus, Profile, RevocationReason,
+} from '@/types';
 
 const PAGE_SIZE = 20;
 const HARD_LIMIT = 1000;
@@ -26,7 +29,10 @@ export default function Certificates() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [revokeTarget, setRevokeTarget] = useState<CertificateSummary | null>(null);
+  const [revokeReason, setRevokeReason] = useState<RevocationReason>('unspecified');
   const [revoking, setRevoking] = useState(false);
+  const [unholdTarget, setUnholdTarget] = useState<CertificateSummary | null>(null);
+  const [unholding, setUnholding] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['certificates', statusFilter, profileFilter],
@@ -67,18 +73,41 @@ export default function Certificates() {
   const safePage = Math.min(page, totalPages);
   const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  const openRevokeDialog = (cert: CertificateSummary) => {
+    setRevokeReason('unspecified');
+    setRevokeTarget(cert);
+  };
+
   const onRevoke = async () => {
     if (!revokeTarget) return;
+    const held = isReversible(revokeReason);
     setRevoking(true);
     try {
-      await api.revokeCertificate(revokeTarget.serial);
-      toast.success(`Revogado ${truncateMiddle(revokeTarget.serial, 16)}`);
+      await api.revokeCertificate(revokeTarget.serial, revokeReason);
+      toast.success(
+        `${held ? 'Suspenso' : 'Revogado'} ${truncateMiddle(revokeTarget.serial, 16)}`,
+      );
       setRevokeTarget(null);
       await queryClient.invalidateQueries({ queryKey: ['certificates'] });
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Falha na revogação');
     } finally {
       setRevoking(false);
+    }
+  };
+
+  const onUnhold = async () => {
+    if (!unholdTarget) return;
+    setUnholding(true);
+    try {
+      await api.unholdCertificate(unholdTarget.serial);
+      toast.success(`Suspensão removida de ${truncateMiddle(unholdTarget.serial, 16)}`);
+      setUnholdTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ['certificates'] });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Falha ao remover a suspensão');
+    } finally {
+      setUnholding(false);
     }
   };
 
@@ -122,6 +151,7 @@ export default function Certificates() {
                 <option value="all">Todos</option>
                 <option value="valid">Válido</option>
                 <option value="revoked">Revogado</option>
+                <option value="hold">Suspenso</option>
               </Select>
             </FormField>
             <FormField label="Perfil" htmlFor="filter-profile">
@@ -269,12 +299,23 @@ export default function Certificates() {
                             >
                               <Eye className="h-4 w-4" aria-hidden="true" />
                             </Button>
-                            {c.status === 'valid' && (
+                            {c.status === 'hold' && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label="Remover suspensão"
+                                onClick={() => setUnholdTarget(c)}
+                                className="text-green-600 hover:bg-green-50 hover:text-green-700 dark:hover:bg-green-500/10"
+                              >
+                                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            )}
+                            {c.status !== 'revoked' && (
                               <Button
                                 size="icon"
                                 variant="ghost"
                                 aria-label="Revogar certificado"
-                                onClick={() => setRevokeTarget(c)}
+                                onClick={() => openRevokeDialog(c)}
                                 className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-500/10"
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -320,21 +361,25 @@ export default function Certificates() {
       <Dialog
         open={revokeTarget !== null}
         onClose={() => { if (!revoking) setRevokeTarget(null); }}
-        title="Revogar certificado?"
-        description="Esta ação não pode ser desfeita. O certificado será incluído na próxima CRL."
+        title={isReversible(revokeReason) ? 'Suspender certificado?' : 'Revogar certificado?'}
+        description={
+          isReversible(revokeReason)
+            ? 'A suspensão entra na CRL e no OCSP imediatamente, e pode ser removida depois.'
+            : 'Esta ação não pode ser desfeita. O certificado entra na CRL imediatamente.'
+        }
         footer={(
           <>
             <Button variant="outline" onClick={() => setRevokeTarget(null)} disabled={revoking}>
               Cancelar
             </Button>
             <Button variant="destructive" onClick={onRevoke} loading={revoking}>
-              Revogar
+              {isReversible(revokeReason) ? 'Suspender' : 'Revogar'}
             </Button>
           </>
         )}
       >
         {revokeTarget && (
-          <div className="space-y-2 text-sm">
+          <div className="space-y-3 text-sm">
             <div>
               <span className="text-muted">Serial:</span>{' '}
               <span className="font-mono text-primary">{revokeTarget.serial}</span>
@@ -346,6 +391,48 @@ export default function Certificates() {
             <div className="flex items-center gap-2">
               <span className="text-muted">Perfil:</span>
               <ProfileBadge profile={revokeTarget.profile} />
+            </div>
+            <FormField label="Motivo (RFC 5280)" htmlFor="revoke-reason">
+              <Select
+                id="revoke-reason"
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value as RevocationReason)}
+                disabled={revoking}
+              >
+                {REVOCATION_REASONS.map((r) => (
+                  <option key={r.value} value={r.value}>{r.label}</option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={unholdTarget !== null}
+        onClose={() => { if (!unholding) setUnholdTarget(null); }}
+        title="Remover suspensão?"
+        description="O certificado volta a ser válido e sai da CRL na regeneração imediata."
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setUnholdTarget(null)} disabled={unholding}>
+              Cancelar
+            </Button>
+            <Button onClick={onUnhold} loading={unholding}>
+              Remover suspensão
+            </Button>
+          </>
+        )}
+      >
+        {unholdTarget && (
+          <div className="space-y-2 text-sm">
+            <div>
+              <span className="text-muted">Serial:</span>{' '}
+              <span className="font-mono text-primary">{unholdTarget.serial}</span>
+            </div>
+            <div>
+              <span className="text-muted">Subject:</span>{' '}
+              <span className="text-secondary">{unholdTarget.subject}</span>
             </div>
           </div>
         )}

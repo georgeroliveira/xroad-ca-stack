@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import CertificateProfile, CertificateStatus
+from .models import CertificateProfile, CertificateStatus, RevocationReason
 
 
 class CertificateResponse(BaseModel):
@@ -32,6 +32,7 @@ class CertificateResponse(BaseModel):
     certificate: str | None = None
     issued_at: datetime | None = None
     revoked_at: datetime | None = None
+    reason: RevocationReason | None = None
     not_before: datetime | None = None
     not_after: datetime | None = None
 
@@ -44,20 +45,39 @@ class CertificatesListResponse(BaseModel):
 
 
 class StatsResponse(BaseModel):
-    """High-level CA counters used by the dashboard."""
+    """High-level CA counters used by the dashboard.
+
+    ``held_certificates`` is counted separately from ``revoked``, so
+    ``valid + revoked + held`` accounts for every row in ``total``.
+    """
 
     total_certificates: int
     valid_certificates: int
     revoked_certificates: int
+    held_certificates: int = 0
     auth_certificates: int
     sign_certificates: int
 
 
-class RevokeResponse(BaseModel):
-    """Result of a successful revocation."""
+class RevokeRequest(BaseModel):
+    """Optional body of POST /api/v1/revoke/{serial}.
 
-    status: str
+    ``None`` — an omitted body, or an omitted field — means RFC 5280
+    ``unspecified``, which the CA records by leaving the reasonCode
+    extension out entirely, as 5.3.1 recommends. It stays distinct from
+    an explicit ``"unspecified"`` only so the route can tell a caller
+    that passed nothing from one that disagrees with the query string.
+    """
+
+    reason: RevocationReason | None = None
+
+
+class RevokeResponse(BaseModel):
+    """Result of a successful revocation, hold, or unhold."""
+
+    status: CertificateStatus
     serial: str
+    reason: RevocationReason | None = None
 
 
 class HealthResponse(BaseModel):

@@ -220,10 +220,10 @@ A sidebar tem 5 seções:
 
 #### 📜 Certificates
 - Lista todos certificados
-- Filtros: status (valid/revoked), profile (auth/sign)
+- Filtros: status (valid/revoked/hold), profile (auth/sign)
 - Busca por subject/serial
 - Click numa linha → detalhes
-- Ações: View, Revoke
+- Ações: View, Revoke (com motivo RFC 5280), Remover suspensão
 
 #### ➕ Sign New
 - Assinar novo certificado
@@ -286,6 +286,22 @@ Invoke-RestMethod -Uri "http://localhost:8888/api/v1/certificates?profile=auth" 
 $serial = "3"
 Invoke-RestMethod -Uri "http://localhost:8888/api/v1/certificate/$serial" -Headers @{"X-API-Key"=$apiKey}
 ```
+
+#### Revogar / suspender / retomar
+```powershell
+# Revogar com motivo
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8888/api/v1/revoke/$serial" `
+  -Headers @{"X-API-Key"=$apiKey; "Content-Type"="application/json"} `
+  -Body '{"reason":"keyCompromise"}'
+
+# Remover suspensão (só funciona em certificado com certificateHold)
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8888/api/v1/unhold/$serial" `
+  -Headers @{"X-API-Key"=$apiKey}
+```
+Detalhes e regras de transição em [6.6](#66-revogar-certificado) e
+[6.7](#67-suspender-e-retomar-um-certificado-certificatehold).
 
 #### Métricas Prometheus
 ```powershell
@@ -387,19 +403,94 @@ docker-compose exec ca openssl x509 -in /tmp/cert.pem -text -noout
 ### 6.6 Revogar certificado
 
 #### Via UI
-1. Certificates → click na linha
-2. Botão "Revoke"
+1. Certificates → clique na linha (ou no ícone de lixeira)
+2. Escolha o **Motivo (RFC 5280)** — o padrão é "Não especificado"
 3. Confirmar
 
 #### Via API
 ```powershell
-$serial = "3"
+$serial = "3F1A9C..."
+
+# Sem motivo (equivale a "unspecified")
 Invoke-RestMethod -Method Post `
   -Uri "http://localhost:8888/api/v1/revoke/$serial" `
   -Headers @{"X-API-Key"=$apiKey}
+
+# Com motivo
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8888/api/v1/revoke/$serial" `
+  -Headers @{"X-API-Key"=$apiKey; "Content-Type"="application/json"} `
+  -Body '{"reason":"keyCompromise"}'
 ```
 
-### 6.7 Baixar CA Certificate (para configurar Security Server)
+Motivos aceitos: `unspecified` (padrão), `keyCompromise`, `cACompromise`,
+`affiliationChanged`, `superseded`, `cessationOfOperation`, `certificateHold`.
+
+O motivo vai para a CRL, para o OCSP e para o `audit_log`. A CRL é
+regenerada na hora — não é preciso esperar o `crl-updater` horário.
+
+> `unspecified` é gravado **sem** a extensão reasonCode, como recomenda a
+> RFC 5280 §5.3.1. É por isso que revogar sem motivo continua produzindo
+> exatamente a mesma entrada de antes desta versão.
+
+### 6.7 Suspender e retomar um certificado (certificateHold)
+
+`certificateHold` é o único motivo reversível: o certificado entra na CRL e
+o OCSP responde `revoked`, mas dá para voltar atrás. Útil quando ainda se
+está investigando se houve comprometimento.
+
+#### Via UI
+- **Suspender:** mesmo fluxo de revogação, escolhendo "Suspensão temporária
+  (reversível)". O diálogo muda de "Revogar" para "Suspender".
+- **Retomar:** botão "Remover suspensão", na lista ou no detalhe. O status
+  aparece como **Suspenso** (badge âmbar).
+
+#### Via API
+```powershell
+# Suspender
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8888/api/v1/revoke/$serial" `
+  -Headers @{"X-API-Key"=$apiKey; "Content-Type"="application/json"} `
+  -Body '{"reason":"certificateHold"}'      # -> status = "hold"
+
+# Retomar
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8888/api/v1/unhold/$serial" `
+  -Headers @{"X-API-Key"=$apiKey}           # -> status = "valid"
+```
+
+Regras:
+- Suspenso → revogado permanentemente: é só revogar de novo com outro
+  motivo. A CA remove a suspensão e aplica o motivo definitivo numa
+  operação só.
+- `unhold` num certificado revogado permanentemente responde **409**.
+  Só suspensão pode ser removida.
+- `unhold` num certificado já válido não faz nada e responde 200.
+
+#### Conferir no OCSP
+```powershell
+# Suspenso responde "revoked"; depois do unhold volta a "good"
+openssl ocsp -issuer ca.cert.pem -cert cert.pem `
+  -url http://localhost:8888/ocsp -resp_text
+```
+
+### 6.8 Validade dos certificados emitidos
+
+Certificados novos valem `CERT_VALIDITY_DAYS` dias (padrão `1095`, 3 anos),
+definido no `.env`. Quem lê a variável é o `sign.py` **dentro do container
+ca-api**, então mudar exige:
+
+```powershell
+docker compose up -d ca-api
+```
+
+Um valor inválido (não inteiro ou menor que 1) faz a assinatura falhar com
+erro explícito, em vez de cair para o padrão silenciosamente.
+
+Certificados já emitidos mantêm a validade com que foram assinados —
+inclusive os de 20 anos emitidos antes desta versão.
+
+### 6.9 Baixar CA Certificate (para configurar Security Server)
 
 #### Via UI
 1. Downloads → "Download CA Certificate"

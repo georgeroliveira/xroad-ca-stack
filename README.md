@@ -163,12 +163,70 @@ Profiles supported:
 - `auth` — Authentication certificate (Key Usage: digital signature, key encipherment, data encipherment, key agreement; EKU: clientAuth + serverAuth; supports SAN)
 - `sign` — Signing certificate (Key Usage: nonRepudiation only)
 
+Newly issued certificates are valid for `CERT_VALIDITY_DAYS` days (default
+`1095`, i.e. 3 years) and carry a random 127-bit serial. See
+[Certificate validity](#certificate-validity) below.
+
 ### Revoke
 
 ```bash
 curl -X POST http://localhost:8888/api/v1/revoke/<serial> \
   -H "X-API-Key: $API_KEY"
 ```
+
+Optionally with an RFC 5280 reason, as a JSON body or a query parameter:
+
+```bash
+curl -X POST http://localhost:8888/api/v1/revoke/<serial> \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"keyCompromise"}'
+
+curl -X POST "http://localhost:8888/api/v1/revoke/<serial>?reason=superseded" \
+  -H "X-API-Key: $API_KEY"
+```
+
+Accepted reasons: `unspecified` (default), `keyCompromise`, `cACompromise`,
+`affiliationChanged`, `superseded`, `cessationOfOperation`, `certificateHold`.
+Passing both a body and a query parameter with *different* values is a 400.
+
+The CRL is regenerated immediately on every revoke, hold and unhold — no
+waiting for the hourly `crl-updater`.
+
+### Suspend and resume (certificateHold)
+
+`certificateHold` is the one reversible reason. The certificate goes into the
+CRL and OCSP answers `revoked`, but it can be brought back:
+
+```bash
+# Suspend
+curl -X POST http://localhost:8888/api/v1/revoke/<serial> \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"certificateHold"}'          # -> {"status":"hold", ...}
+
+# Resume
+curl -X POST http://localhost:8888/api/v1/unhold/<serial> \
+  -H "X-API-Key: $API_KEY"                   # -> {"status":"valid", ...}
+```
+
+- A held certificate can still be escalated to a permanent reason — revoke it
+  again with, say, `keyCompromise`.
+- `unhold` on a permanently revoked certificate is a **409**: only a hold can
+  be lifted.
+- `unhold` on an already-valid certificate is a no-op, not an error.
+
+Both actions are available in the admin UI, on the certificate list and the
+certificate detail page.
+
+### Certificate validity
+
+`CERT_VALIDITY_DAYS` in `.env` sets the lifetime of newly issued auth and sign
+certificates (default `1095`). It is read by `sign.py` inside the **ca-api**
+container, so changing it needs `docker-compose up -d ca-api`. A malformed or
+non-positive value makes signing fail loudly rather than silently fall back.
+
+Certificates issued before a change keep the validity they were signed with.
 
 ### Full API documentation
 

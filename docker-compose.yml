@@ -36,6 +36,9 @@ services:
       DB_NAME: ca_db
       DB_USER: ca_user
       DB_PASSWORD: ${DB_PASSWORD}
+      # Kept in step with ca-api so a sign.py run in either container
+      # issues the same lifetime.
+      CERT_VALIDITY_DAYS: ${CERT_VALIDITY_DAYS:-1095}
     volumes:
       # Single shared volume holding the entire /home/ca/CA tree
       # (CA.cnf, index.txt, serial, crlnumber, private/, certs/,
@@ -66,6 +69,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       ENVIRONMENT: ${ENVIRONMENT:-production}
+      # sign.py runs in THIS container, so this is the value that decides
+      # the lifetime of every certificate the API issues.
+      CERT_VALIDITY_DAYS: ${CERT_VALIDITY_DAYS:-1095}
     volumes:
       # RW: the API runs `openssl ca` and must write index.txt,
       # serial, newcerts/, csr/, lock/.

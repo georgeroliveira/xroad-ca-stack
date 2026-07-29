@@ -2,28 +2,36 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ChevronDown, Copy, Download, FileQuestion, ShieldOff,
+  ChevronDown, Copy, Download, FileQuestion, ShieldOff, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
-  Dialog, ProfileBadge, Skeleton, StatusBadge, Badge,
+  Dialog, ProfileBadge, Select, Skeleton, StatusBadge, Badge,
   Table, TBody, TD, TH, THead, TR,
 } from '@/components/ui';
 import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
+import FormField from '@/components/FormField';
 import { api, ApiError, auditApiErrorMessage } from '@/lib/api';
 import { auditEventTone, formatAuditDetail } from '@/lib/audit';
 import {
+  isReversible, revocationReasonLabel, REVOCATION_REASONS,
+} from '@/lib/revocation';
+import {
   copyToClipboard, downloadBlob, formatDate, pemToDer,
 } from '@/lib/utils';
+import type { RevocationReason } from '@/types';
 
 export default function CertificateDetail() {
   const { serial } = useParams<{ serial: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showRevoke, setShowRevoke] = useState(false);
+  const [revokeReason, setRevokeReason] = useState<RevocationReason>('unspecified');
   const [revoking, setRevoking] = useState(false);
+  const [showUnhold, setShowUnhold] = useState(false);
+  const [unholding, setUnholding] = useState(false);
   const [showPem, setShowPem] = useState(false);
 
   const certQuery = useQuery({
@@ -54,20 +62,40 @@ export default function CertificateDetail() {
   const auditLoading = auditQuery.isLoading;
   const auditError = auditQuery.isError ? auditApiErrorMessage(auditQuery.error) : null;
 
+  const refreshAfterStatusChange = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['certificate', serial] });
+    await queryClient.invalidateQueries({ queryKey: ['audit-log', serial] });
+    await queryClient.invalidateQueries({ queryKey: ['certificates'] });
+  }, [queryClient, serial]);
+
   const onRevoke = async () => {
     if (!cert) return;
+    const held = isReversible(revokeReason);
     setRevoking(true);
     try {
-      await api.revokeCertificate(cert.serial);
-      toast.success('Certificado revogado');
+      await api.revokeCertificate(cert.serial, revokeReason);
+      toast.success(held ? 'Certificado suspenso' : 'Certificado revogado');
       setShowRevoke(false);
-      await queryClient.invalidateQueries({ queryKey: ['certificate', serial] });
-      await queryClient.invalidateQueries({ queryKey: ['audit-log', serial] });
-      await queryClient.invalidateQueries({ queryKey: ['certificates'] });
+      await refreshAfterStatusChange();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Falha na revogação');
     } finally {
       setRevoking(false);
+    }
+  };
+
+  const onUnhold = async () => {
+    if (!cert) return;
+    setUnholding(true);
+    try {
+      await api.unholdCertificate(cert.serial);
+      toast.success('Suspensão removida');
+      setShowUnhold(false);
+      await refreshAfterStatusChange();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Falha ao remover a suspensão');
+    } finally {
+      setUnholding(false);
     }
   };
 
@@ -169,8 +197,17 @@ export default function CertificateDetail() {
                 </Button>
               </>
             )}
-            {cert.status === 'valid' && (
-              <Button variant="destructive" onClick={() => setShowRevoke(true)}>
+            {cert.status === 'hold' && (
+              <Button variant="outline" onClick={() => setShowUnhold(true)}>
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                Remover suspensão
+              </Button>
+            )}
+            {cert.status !== 'revoked' && (
+              <Button
+                variant="destructive"
+                onClick={() => { setRevokeReason('unspecified'); setShowRevoke(true); }}
+              >
                 <ShieldOff className="h-4 w-4" aria-hidden="true" />
                 Revogar
               </Button>
@@ -211,7 +248,10 @@ export default function CertificateDetail() {
             </Field>
             <Field label="Status"><StatusBadge status={cert.status} /></Field>
             <Field label="Emitido em">{formatDate(cert.issued_at)}</Field>
-            <Field label="Revogado em">{cert.revoked_at ? formatDate(cert.revoked_at) : '—'}</Field>
+            <Field label={cert.status === 'hold' ? 'Suspenso em' : 'Revogado em'}>
+              {cert.revoked_at ? formatDate(cert.revoked_at) : '—'}
+            </Field>
+            <Field label="Motivo">{revocationReasonLabel(cert.reason)}</Field>
             <Field label="Válido de">{formatDate(cert.not_before)}</Field>
             <Field label="Válido até">{formatDate(cert.not_after)}</Field>
             <Field label="Subject" full>
@@ -305,15 +345,63 @@ export default function CertificateDetail() {
       <Dialog
         open={showRevoke}
         onClose={() => { if (!revoking) setShowRevoke(false); }}
-        title="Revogar este certificado?"
-        description="O certificado será incluído na próxima CRL. Esta ação não pode ser desfeita."
+        title={
+          isReversible(revokeReason)
+            ? 'Suspender este certificado?'
+            : 'Revogar este certificado?'
+        }
+        description={
+          isReversible(revokeReason)
+            ? 'A suspensão entra na CRL e no OCSP imediatamente, e pode ser removida depois.'
+            : 'O certificado entra na CRL imediatamente. Esta ação não pode ser desfeita.'
+        }
         footer={(
           <>
             <Button variant="outline" onClick={() => setShowRevoke(false)} disabled={revoking}>
               Cancelar
             </Button>
             <Button variant="destructive" onClick={onRevoke} loading={revoking}>
-              Revogar
+              {isReversible(revokeReason) ? 'Suspender' : 'Revogar'}
+            </Button>
+          </>
+        )}
+      >
+        <div className="space-y-3 text-sm">
+          <div>
+            <span className="text-muted">Serial:</span>{' '}
+            <span className="font-mono text-primary">{cert.serial}</span>
+          </div>
+          <div>
+            <span className="text-muted">Subject:</span>{' '}
+            <span className="text-secondary">{cert.subject}</span>
+          </div>
+          <FormField label="Motivo (RFC 5280)" htmlFor="detail-revoke-reason">
+            <Select
+              id="detail-revoke-reason"
+              value={revokeReason}
+              onChange={(e) => setRevokeReason(e.target.value as RevocationReason)}
+              disabled={revoking}
+            >
+              {REVOCATION_REASONS.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={showUnhold}
+        onClose={() => { if (!unholding) setShowUnhold(false); }}
+        title="Remover a suspensão?"
+        description="O certificado volta a ser válido e sai da CRL na regeneração imediata."
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setShowUnhold(false)} disabled={unholding}>
+              Cancelar
+            </Button>
+            <Button onClick={onUnhold} loading={unholding}>
+              Remover suspensão
             </Button>
           </>
         )}
@@ -324,8 +412,8 @@ export default function CertificateDetail() {
             <span className="font-mono text-primary">{cert.serial}</span>
           </div>
           <div>
-            <span className="text-muted">Subject:</span>{' '}
-            <span className="text-secondary">{cert.subject}</span>
+            <span className="text-muted">Motivo atual:</span>{' '}
+            <span className="text-secondary">{revocationReasonLabel(cert.reason)}</span>
           </div>
         </div>
       </Dialog>
