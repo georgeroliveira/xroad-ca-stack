@@ -16,6 +16,7 @@ import hashlib
 import importlib.util
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -161,6 +162,46 @@ def test_write_serial_round_trips(sign_module: ModuleType, tmp_path, monkeypatch
     written = (tmp_path / "serial").read_text()
     assert written == f"{serial}\n"
     assert written.strip() == serial
+
+
+# --------------------------------------------------------------------------- #
+#  validity_days — CERT_VALIDITY_DAYS                                         #
+# --------------------------------------------------------------------------- #
+
+def test_default_validity_is_three_years(
+    sign_module: ModuleType, monkeypatch: Any,
+) -> None:
+    monkeypatch.delenv("CERT_VALIDITY_DAYS", raising=False)
+
+    assert sign_module.validity_days() == 1095
+
+
+def test_env_overrides_the_default(sign_module: ModuleType, monkeypatch: Any) -> None:
+    monkeypatch.setenv("CERT_VALIDITY_DAYS", "365")
+
+    assert sign_module.validity_days() == 365
+
+
+def test_blank_env_falls_back_to_the_default(
+    sign_module: ModuleType, monkeypatch: Any,
+) -> None:
+    """An unset variable in compose interpolates to an empty string."""
+    monkeypatch.setenv("CERT_VALIDITY_DAYS", "   ")
+
+    assert sign_module.validity_days() == 1095
+
+
+@pytest.mark.parametrize("value", ["abc", "3.5", "0", "-1", "1095 days"])
+def test_malformed_validity_is_fatal(
+    sign_module: ModuleType, monkeypatch: Any, value: str,
+) -> None:
+    """Better to refuse to sign than to issue an unintended lifetime."""
+    monkeypatch.setenv("CERT_VALIDITY_DAYS", value)
+
+    with pytest.raises(SystemExit) as exc:
+        sign_module.validity_days()
+
+    assert exc.value.code == 1
 
 
 # --------------------------------------------------------------------------- #

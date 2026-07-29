@@ -31,6 +31,12 @@ MAX_CSR_BYTES = 10000
 # to prepend a 0x00 pad byte (so the encoded serial stays 16 octets).
 SERIAL_BYTES = 16
 
+# Certificate lifetime, in days. 1095 = 3 years. The CA used to hard-code
+# 7300 (20 years): long enough that a compromised key stays trusted well
+# past any realistic rotation, and past the CA's own certificate in some
+# deployments. Override per environment with CERT_VALIDITY_DAYS.
+DEFAULT_VALIDITY_DAYS = 1095
+
 
 def acquire_lock(timeout=30):
     """Mirror official sign_req.sh: mkdir-based lock with retry."""
@@ -105,6 +111,36 @@ def build_auth_san_override(san):
     )
 
 
+def validity_days():
+    """Days to sign for, from CERT_VALIDITY_DAYS or the built-in default.
+
+    A malformed value is fatal rather than silently falling back: issuing
+    a certificate with an unintended lifetime is not something to
+    discover twenty years from now.
+    """
+    raw = os.environ.get('CERT_VALIDITY_DAYS', '').strip()
+    if not raw:
+        return DEFAULT_VALIDITY_DAYS
+
+    try:
+        days = int(raw)
+    except ValueError:
+        print(
+            f"ERROR: CERT_VALIDITY_DAYS must be an integer, got '{raw}'",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if days < 1:
+        print(
+            f"ERROR: CERT_VALIDITY_DAYS must be at least 1, got {days}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    return days
+
+
 def generate_serial():
     """Return a fresh random serial as even-length uppercase hex.
 
@@ -167,7 +203,7 @@ def sign(csr_data, profile):
             cmd = [
                 'openssl', 'ca', '-batch', '-config', CA_CNF,
                 '-extensions', extension,
-                '-days', '7300',
+                '-days', str(validity_days()),
                 '-notext',
                 '-md', 'sha256',
                 '-in', csr_path,
