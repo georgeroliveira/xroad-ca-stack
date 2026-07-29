@@ -22,9 +22,14 @@ __pycache__/
 # IDE
 .vscode/
 .idea/
-.claude/
 *.swp
 *.swo
+
+# Claude Code local state is personal; skills are project assets and are
+# versioned. Must be `.claude/*` and not `.claude/`: git does not descend
+# into an excluded directory, so a negation under it would never match.
+.claude/*
+!.claude/skills/
 
 # OS
 .DS_Store
