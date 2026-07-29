@@ -39,10 +39,26 @@ def release_lock():
 def resolve_cert(arg):
     if os.path.isfile(arg):
         return arg
-    candidate = os.path.join(CA_DIR, 'newcerts', f'{arg}.pem')
-    if os.path.exists(candidate):
-        return candidate
-    print(f"ERROR: Certificate file not found: {candidate}", file=sys.stderr)
+
+    # OpenSSL names files in newcerts/ with an even number of hex digits
+    # ("0E.pem"). Accept the unpadded form as well so serials stored
+    # before migration 002_normalize_serial_padding still resolve, and
+    # so a hand-typed "E" works the same as "0E".
+    candidates = [arg]
+    if len(arg) % 2 == 1:
+        candidates.append('0' + arg)
+    elif len(arg) > 1 and arg.startswith('0'):
+        candidates.append(arg[1:])
+
+    for name in candidates:
+        path = os.path.join(CA_DIR, 'newcerts', f'{name}.pem')
+        if os.path.exists(path):
+            return path
+
+    tried = ', '.join(
+        os.path.join(CA_DIR, 'newcerts', f'{name}.pem') for name in candidates
+    )
+    print(f"ERROR: Certificate file not found (tried: {tried})", file=sys.stderr)
     sys.exit(1)
 
 

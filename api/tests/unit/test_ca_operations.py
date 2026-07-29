@@ -94,10 +94,21 @@ def test_revoke_serial_failure(tmp_path) -> None:
 #  helpers                                                                    #
 # --------------------------------------------------------------------------- #
 
-def test_serial_to_hex_matches_legacy_format() -> None:
+def test_serial_to_hex_matches_openssl_format() -> None:
+    # Even digit counts are already OpenSSL-shaped and stay untouched.
     assert serial_to_hex(0x1A2B3C) == "1A2B3C"
-    assert serial_to_hex(0) == "0"
     assert serial_to_hex(255) == "FF"
+    # Odd digit counts gain a leading zero so the value matches the
+    # name OpenSSL gives the file in newcerts/.
+    assert serial_to_hex(14) == "0E"
+    assert serial_to_hex(9) == "09"
+    assert serial_to_hex(0x100) == "0100"
+    assert serial_to_hex(0) == "00"
+
+
+def test_serial_to_hex_always_returns_even_length() -> None:
+    for value in range(0, 4096):
+        assert len(serial_to_hex(value)) % 2 == 0
 
 
 def test_to_naive_utc_strips_timezone() -> None:

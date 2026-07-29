@@ -136,12 +136,21 @@ def parse_certificate(pem: str) -> x509.Certificate:
 
 
 def serial_to_hex(serial_int: int) -> str:
-    """Format a serial number the way the rest of the stack expects.
+    """Format a serial the way OpenSSL writes it in index.txt and newcerts/.
 
-    The Flask predecessor used ``format(int, "X")`` (uppercase, no
-    leading 0x). Keep that exactly so existing rows match new ones.
+    OpenSSL always emits an even number of uppercase hex digits, so
+    serial 14 becomes ``0E`` and the issued certificate lands in
+    ``newcerts/0E.pem``. The previous implementation used a bare
+    ``format(int, "X")`` and produced ``E``; every lookup that maps a
+    stored serial back to ``newcerts/<serial>.pem`` therefore missed,
+    which broke revocation and made the API return a null PEM for
+    every certificate.
+
+    Rows written before this fix are normalised by migration
+    ``002_normalize_serial_padding``.
     """
-    return format(serial_int, "X")
+    hex_serial = format(serial_int, "X")
+    return hex_serial if len(hex_serial) % 2 == 0 else f"0{hex_serial}"
 
 
 def to_naive_utc(dt: datetime) -> datetime:
