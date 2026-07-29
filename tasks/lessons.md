@@ -82,7 +82,28 @@ Operational lessons accumulated while iterating on the X-Road CA Docker stack. R
 **Rule:** NEVER copy OpenSSL textual output directly into an OpenSSL configuration file — the two grammars diverge (`IP Address:` vs `IP:`). ALWAYS normalize at the boundary between a human-readable renderer and a machine parser, and test the normalization against a case where the two spellings differ (an IP SAN, not a DNS SAN).
 **Files:** `ca/scripts/sign.py:build_auth_san_override`, `api/scripts/sign.py:build_auth_san_override`; regression tests in `api/tests/unit/test_sign_script.py`
 
+---
+
+## NEW LESSON: `openssl x509 -ext` takes one comma-separated list, not repeated flags
+
+**Trigger:** A verification command written as `openssl x509 -in cert.pem -noout -ext subjectAltName -ext extendedKeyUsage` reported only the EKU. The SAN was present in the certificate; the gate simply never looked at it.
+**Root cause:** `-ext` is a single-valued option. A second `-ext` overwrites the first silently — no warning, exit status 0. The command therefore *passes* while checking half of what it claims to check, which is worse than not checking: it manufactures confidence.
+**Fix:** Pass one list: `openssl x509 -in cert.pem -noout -ext subjectAltName,extendedKeyUsage`.
+**Rule:** ALWAYS pass `-ext` a single comma-separated list. NEVER trust a verification command before satisfying yourself it can actually fail — state what its failure looks like, and if you cannot, it is not a gate.
+**Files:** verification steps in `BUGFIX_REPORT.md`; gate discipline in `.claude/skills/architecture-first/SKILL.md` §9
+
+---
+
+## NEW LESSON: Never overwrite a file without reading its current content first
+
+**Trigger:** `api/migrations/002_normalize_serial_padding.sql` was found modified in the working tree, reverting `mod(length(serial), 2)` back to `length(serial) % 2` and dropping the hexadecimal guard and the UNIQUE-collision guard. The `mod()` form had been committed in `645b0f2` precisely because psycopg2 interprets `%` as a parameter placeholder. A tool had written the file from a stale draft without reading what was there.
+**Root cause:** A blind write is not additive — it is a full replacement whose diff against HEAD is invisible to the writer. Nothing in the write path knows that the destination already contains a newer fix, so a correction that is already committed and pushed can be silently undone. Here the reverted file would have failed on the next `ca-api` startup, and migrations are not exercised by the test suite, so no gate would have caught it before production.
+**Fix:** Discarded the overwrite with `git checkout -- api/migrations/002_normalize_serial_padding.sql`. The independent check that settled which version was correct: SQLAlchemy 2.0.51's `exec_driver_sql` reaches `do_execute(cursor, stmt, {}, ...)`, not `do_execute_no_params()` — that branch requires `execution_options={"no_parameters": True}`, which `api/src/db.py` does not pass — so psycopg2 does interpolate and a bare `%` raises.
+**Rule:** ALWAYS read a file's current content and check `git status` before writing over it. NEVER reconstruct a file from an earlier draft held in context — the file on disk may be newer than your memory of it. Prefer a targeted edit over a full rewrite whenever the change is local.
+**Files:** `api/migrations/002_normalize_serial_padding.sql`; `api/src/db.py::run_migrations`; pre-flight discipline in `.claude/skills/architecture-first/SKILL.md` §4
+
 ## CHANGELOG
 
 - 2026-07-24: Added repository-scope lesson after cross-repository audit findings were misclassified.
 - 2026-07-26: Added file-origin lesson after a briefing misidentified which `sign.py` feeds the `ca-api` image; added OpenSSL grammar lesson after IP SAN issuance was found broken.
+- 2026-07-29: Added `openssl x509 -ext` lesson after a verification gate was found to check half of what it claimed; added blind-overwrite lesson after migration 002 had its `mod()` fix reverted by a write that did not read the file first.

@@ -1038,3 +1038,96 @@ consumes serial `0E`, which is not recyclable.
 | `tasks/todo.md` | Debt registered: consolidate the duplicated `sign.py`. |
 | `BUGFIX_REPORT.md` | This entry appended. |
 
+
+---
+
+## 2026-07-29 — Stored serials lost their leading zero, breaking revocation
+
+### Bug
+
+`POST /api/v1/revoke/<serial>` failed for every certificate whose serial
+has an odd number of hex digits — which is every serial below `0x10`,
+i.e. all 15 certificates issued so far:
+
+```
+ERROR: Certificate file not found: /home/ca/CA/newcerts/E.pem
+```
+
+`GET /api/v1/certificate/<serial>` was affected by the same cause and
+returned `certificate: null` for those serials.
+
+### Root cause
+
+OpenSSL writes serials with an **even** number of uppercase hex digits.
+Serial 14 appears in `index.txt` as `0E` and the issued certificate is
+written to `newcerts/0E.pem`.
+
+`api/src/ca_operations.py:serial_to_hex()` was a bare
+`format(serial_int, "X")`, which drops the leading zero and produces
+`E`. The value stored in `certificates.serial` therefore did not match
+the filename OpenSSL had just created, and every lookup that maps a
+stored serial back to a file missed.
+
+The defect is invisible for serials `0x10` and above, where
+`format(int, "X")` already yields an even digit count. It reappears for
+`0x100`–`0xFFF`, and so on.
+
+### Not a symptom of this bug
+
+`GET /api/v1/certificates` (the list endpoint) returns
+`certificate: null` for every row **by design** — the list handler builds
+each item with `CertificateResponse.model_validate(row, from_attributes=True)`
+and the `Certificate` SQLModel has no `certificate` column. Only the
+single-certificate endpoint reads the PEM off the shared volume. This was
+initially misread as evidence of the serial bug.
+
+### Fix
+
+| Concern | Change |
+|---|---|
+| New rows | `serial_to_hex()` left-pads odd-length output |
+| Existing rows | `api/migrations/002_normalize_serial_padding.sql` |
+| Serials typed by hand | `revoke.py:resolve_cert()` tries the padded and the unpadded filename |
+
+Migration 002 is deliberately defensive: it touches only rows whose
+serial is odd-length **and** pure hexadecimal, and skips any row whose
+padded form is already taken rather than aborting on the UNIQUE
+constraint over `certificates.serial`. `audit_log.serial` is normalised
+too, because the certificate detail page filters the trail by the padded
+serial and would otherwise show an empty history for every certificate
+issued before the fix.
+
+A follow-up commit replaced `length(serial) % 2` with
+`mod(length(serial), 2)`. SQLAlchemy's `exec_driver_sql` reaches
+`do_execute()` with an empty parameter dict rather than
+`do_execute_no_params()` — that branch requires
+`execution_options={"no_parameters": True}`, which `db.py` does not pass —
+so psycopg2 interpolates and a bare `%` raises.
+
+### Validation
+
+- `pytest` green, including a round-trip test asserting
+  `serial_to_hex(int(serial, 16)) == serial` for 500 generated serials
+- `api/migrations/verify_002.sh` runs the real migration file inside a
+  throwaway schema in a rolled-back transaction, seeded with the 15
+  production serials, and asserts they become `01`–`0F` in both tables,
+  that re-running moves nothing, and that a colliding or non-hex serial
+  is left alone
+
+**Pending on the server:** migration 002 has not been applied to the live
+database at 10.70.4.46. The suite never executes `.sql` files — the test
+schema is built from the SQLModel classes against in-memory SQLite — so
+the only real exercise of this migration is the first `ca-api` restart
+after deploy. Watch for `migration_applied` in the startup log, then
+confirm no odd-length serial remains.
+
+### Files touched
+
+| Path | Change |
+|---|---|
+| `api/src/ca_operations.py` | `serial_to_hex()` pads to an even digit count |
+| `api/scripts/revoke.py` | `resolve_cert()` accepts padded and unpadded forms. This is the copy `ca-api` executes. |
+| `ca/scripts/revoke.py` | Identical change, preserving the byte-for-byte invariant. |
+| `api/migrations/002_normalize_serial_padding.sql` | New — normalises `certificates` and `audit_log`. |
+| `api/migrations/verify_002.sh` | New — verifies 002 against production-shaped data. |
+| `api/tests/unit/test_ca_operations.py` | `test_serial_to_hex_matches_legacy_format` replaced by tests for the OpenSSL format. |

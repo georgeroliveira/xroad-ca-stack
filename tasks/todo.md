@@ -184,3 +184,85 @@ as cópias do lado `ca` fecharia essa porta, o que é argumento a favor.
 
 Confirmar antes: se algum runbook, script de operação (`xroad-ca.sh`) ou
 procedimento manual documentado depende de `sign.py` dentro do container `ca`.
+
+---
+
+# Auditoria de arquitetura — 2026-07-29
+
+Mapa canônico: `docs/ARCHITECTURE.md` (marcado `[V]`/`[I]`/`[?]`).
+O `ARCHITECTURE.md` da raiz virou ponteiro.
+
+## Concluído
+
+- [x] **Serial sem padding** — `serial_to_hex()` alinhado ao formato do OpenSSL;
+      migração `002_normalize_serial_padding.sql`; `resolve_cert()` aceita as
+      duas formas. Ver `BUGFIX_REPORT.md` (2026-07-29).
+- [x] **`%` em migração** — trocado por `mod()`; psycopg2 interpreta `%` como
+      placeholder porque `exec_driver_sql` chega em `do_execute` com dict vazio.
+- [x] **Serial sequencial** — substituído por aleatório de ~127 bits escrito no
+      arquivo `serial` dentro do lock (Fase A).
+- [x] **Validade de 7300 dias hardcoded** — agora `CERT_VALIDITY_DAYS`,
+      default 1095 (Fase A). Certificados antigos preservados.
+- [x] **Revogação sem motivo** — reason codes RFC 5280 + `certificateHold`
+      com unhold via `openssl ca -valid` (Fase A).
+- [x] **`Content-Type` duplicado** em `/crl/` e `/certs/` — `add_header`
+      acrescentava um segundo header; trocado por `default_type`.
+- [x] **Skills concorrentes** — `xroad-ca-stack` consolidada em
+      `architecture-first`; a segunda foi removida.
+
+## Aberto
+
+Numeração conforme a tabela de defeitos em `docs/ARCHITECTURE.md` §12.
+
+- [ ] **(1) Certificado `0D` órfão** — em `index.txt`, ausente do banco, não
+      revogável pela API. `[?]` não verificado nesta auditoria; exige ler
+      `index.txt` em 10.70.4.46. Confirmar antes de agir:
+      `docker compose exec -T ca grep -n ' 0D' /home/ca/CA/index.txt`
+- [ ] **(2) `make backup` quebrado** — tara `/data/private`, `/data/certs`,
+      `/data/db`; o serviço `backup` monta `/data/ca` e `/data/env`.
+- [ ] **(3) `Makefile` em Compose v1** (`docker-compose`) num ambiente que roda
+      v2. Verificar no servidor antes de trocar.
+- [ ] **(4) Duplicação de `sign.py`/`revoke.py`** — ver débito acima, já detalhado.
+- [ ] **(5) SAN que quebre linha seria truncado** — `extract_subject_alt_name`
+      devolve só `lines[idx+1]`. `[?]` não testado.
+- [ ] **(6) `Registered ID:` → `RID:`** não normalizado no override de SAN.
+- [ ] **(7) Lock sem detecção de órfão** — processo morto entre `mkdir` e
+      `rmdir` trava assinatura e revogação até `rmdir` manual.
+- [ ] **(8) Migrations fora da suíte** — `verify_002.sh` cobre só a 002.
+      Generalizar para as demais.
+- [ ] **(9) `[ server_cert ]` do `CA.cnf` inalcançável** — decidir entre
+      remover a seção ou expor o perfil.
+- [ ] **(10) `autoindex on`** em `/crl/` e `/certs/` lista o diretório para
+      qualquer um.
+- [ ] **(11) `backup` grava `.env` em texto claro** ao lado do tarball da PKI.
+      Tratar `./backups` como diretório de segredos.
+- [ ] **(12) Healthcheck do `frontend`** sonda o próprio nginx (`wget --spider
+      http://localhost:80/`) — passa com a API fora do ar.
+- [ ] **(13) `.env` com espaços sem aspas** — `[?]` não reverificado.
+- [ ] **(14) SUBJECT vazio na tela de detalhe** — o backend devolve
+      `subject_dn` preenchido; é renderização. Rastrear no frontend.
+
+## Pendente de servidor
+
+- [ ] Aplicar migrações **002** e **003** no banco de 10.70.4.46. A suíte nunca
+      executa `.sql`; o primeiro `ca-api` restart depois do deploy é o único
+      exercício real. Observar `migration_applied` no log de startup.
+- [ ] **Gate da Fase A** — bateria completa com Docker de pé (emitir → revogar
+      com `keyCompromise` → CRL mostra reason → OCSP `revoked` → hold → unhold
+      → OCSP `good`), e `api/migrations/verify_002.sh` contra o banco real.
+
+## Próximos passos de auditoria
+
+Prioridade em `docs/ARCHITECTURE.md` §15. Resumo: `ocsp/`, `tsa/` e `acme/`
+têm cobertura zero de testes e montam `ca-shared`; `api/src/auth.py` é a única
+coisa entre a rede e o `POST /sign`; `api/src/middleware.py`, `ca_init.py` e
+`routes/setup.py` não foram lidos.
+
+## Nota sobre o documento antigo
+
+As seções de escalabilidade, alta disponibilidade, alertas futuros, compliance
+(HSM, CP/CPS) e sizing do `ARCHITECTURE.md` original **não** foram trazidas
+para o mapa novo: descreviam um sistema planejado, não o construído, e misturar
+roadmap com mapa foi o que tornou o documento antigo perigoso. O texto integral
+segue no histórico do git (`git show <commit-anterior>:ARCHITECTURE.md`). Se
+virar roadmap de verdade, entra aqui como item com dono e critério.
